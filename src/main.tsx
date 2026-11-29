@@ -443,7 +443,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
     </li>
   }
   function exportList() {
-    const text = [list.name,...open.map(item=>`☐ ${item.name} ${item.qty}`.trim()),...done.map(item=>`✓ ${item.name} ${item.qty}`.trim())].join('\n')
+    const text = [list.name,...open.map(item=>`☐ ${item.name} ${item.qty}`.trim())].join('\n')
     const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
     const link = document.createElement('a');link.href=url;link.download=list.name+'.txt';link.click()
     window.setTimeout(()=>URL.revokeObjectURL(url),1000)
