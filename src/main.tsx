@@ -500,6 +500,9 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         </li>)}</ul>
       </div>}
       <h3>Členové</h3><ul className="members">{list.memberIds.map(uid=><li key={uid}><span>{list.names[uid] || 'Člen'}{uid===list.owner?' · vlastník':''}</span>{owner && uid!==user.uid&&<button className="quiet" disabled={!online} onClick={()=>setConfirmation({title:`Odebrat člena ${list.names[uid] || 'Člen'}?`,run:()=>removeMember(list,uid,true)})}>Odebrat</button>}</li>)}</ul>
+      {!owner && <button className="danger" disabled={!online} onClick={()=>setConfirmation({title:'Opustit sdílený seznam?',run:()=>removeMember(list,user.uid,false)})}>Opustit seznam</button>}
+    </Dialog>}
+    {panel==='options' && <Dialog title="Možnosti seznamu" close={()=>setPanel(null)}>
       {pushDevice && <label className="switch">
         <input type="checkbox"
           checked={pushDevice.muted.includes(list.id)}
@@ -514,9 +517,6 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
           onChange={()=>void toggleListPush('badgeExcluded')}/>
         Počítat položky tohoto seznamu do odznaku
       </label>}
-      {!owner && <button className="danger" disabled={!online} onClick={()=>setConfirmation({title:'Opustit sdílený seznam?',run:()=>removeMember(list,user.uid,false)})}>Opustit seznam</button>}
-    </Dialog>}
-    {panel==='options' && <Dialog title="Možnosti seznamu" close={()=>setPanel(null)}>
       <button className="secondary" onClick={exportList}>Exportovat jako text</button>
       {owner && <>
         <form className="inline" onSubmit={event=>{event.preventDefault();if(listName.trim())action(patchList(list.id,{name:listName.trim()}))}}><input value={listName} onChange={event=>setListName(event.target.value)} aria-label="Název seznamu" maxLength={120}/><button className="secondary">Přejmenovat</button></form>
