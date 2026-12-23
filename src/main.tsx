@@ -94,6 +94,7 @@ function Theme({theme,change}:{theme:string;change:(theme:string)=>void}) {
 }
 
 const categoryIcons: Partial<Record<string,string>> = {
+  deli:'🥣',
   produce:'🍎',
   bread:'🥖',
   meat:'🥩',
