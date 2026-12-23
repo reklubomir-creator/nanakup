@@ -93,6 +93,18 @@ function Theme({theme,change}:{theme:string;change:(theme:string)=>void}) {
   return <label>Vzhled<select value={theme} onChange={event=>change(event.target.value)}><option value="system">Podle zařízení</option><option value="light">Světlý</option><option value="dark">Tmavý</option></select></label>
 }
 
+const categoryIcons: Partial<Record<string,string>> = {
+  produce:'🍎',
+  bread:'🥖',
+  meat:'🥩',
+  dairy:'🥛',
+  pantry:'🥫',
+  drinks:'🧃',
+  home:'🧴',
+  health:'💊',
+  other:'🛒',
+}
+
 function ListTitle({list}:{list:List}) {
   return <span className="list-title">
     <span className="list-title-text">{list.name}</span>
@@ -469,7 +481,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
     {open.length===0 && <div className="empty"><span aria-hidden="true">✓</span><p>{done.length ? 'Nákup je odškrtnutý.' : 'Přidej první položku.'}</p></div>}
     {list.manual ? <ul>{open.map(row)}</ul> : list.categories.map(category=>{
       const entries = open.filter(item=>item.category===category.id || (category.id==='other'&&!list.categories.some(entry=>entry.id===item.category))).sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id))
-      return entries.length || !list.hideEmpty ? <section key={category.id} className="category"><h2><span aria-hidden="true">{category.mark}</span>{category.label}<small>{entries.length}</small></h2><ul>{entries.map(item=>row(item))}</ul></section> : null
+      return entries.length || !list.hideEmpty ? <section key={category.id} className="category"><h2><span aria-hidden="true">{categoryIcons[category.id] ?? category.mark}</span>{category.label}<small>{entries.length}</small></h2><ul>{entries.map(item=>row(item))}</ul></section> : null
     })}
     {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>Nakoupeno <small>{done.length}</small></h2><button className="quiet" onClick={()=>setConfirmation({title:'Smazat všechny nakoupené položky?',run:()=>clearItems(list.id,done)})}>Vymazat</button></div><ul>{done.map(item=>row(item))}</ul></section>}
     {edit && <Dialog title="Upravit položku" close={()=>setEdit(null)}>
