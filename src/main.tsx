@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { onSnapshot, query, where, type DocumentData, type Query } from 'firebase/firestore'
 import { auth, configured, login, listsQuery, itemsRef, historyRef, initDefault, archiveList, patchList, patchItem, createList, saveItem, clearItems, removeItem, moveItem, rotateInvite, joinList, addSharedMember, removeMember, rememberName, userName, type List, type Item, type History } from './db'
-import { guessCategory, normalize } from './catalog'
+import { guessCategory, normalize, withAddedCategories } from './catalog'
 import { newItemsMessage, useNewItems } from './new-items'
 import { updateAppBadge } from './app-badge.js'
 import { registerPush, unregisterPush, storedDevice, changePushPreference, type PushDevice } from './push-device'
@@ -373,6 +373,7 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
 
 type ShoppingProps = {list:List;sharedLists:List[];user:User;online:boolean;fail:(error:unknown)=>void;notify:(text:string)=>void;pushDevice:PushDevice|null;setPushDevice:(device:PushDevice|null)=>void}
 function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPushDevice}:ShoppingProps) {
+  const listCategories = withAddedCategories(list.categories)
   const items = useDocuments<Item>(()=>itemsRef(list.id),list.id,fail)
   const activity = useNewItems(list.id, user.uid, items.rows, items.key === list.id && !items.cached && !items.pending)
   const historyItems = useDocuments<History>(()=>historyRef(list.id),list.id,fail).rows
@@ -479,8 +480,8 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <button className="icon" aria-label="Skrýt upozornění na nové položky" onClick={activity.dismiss}>×</button>
     </div>}
     {open.length===0 && <div className="empty"><span aria-hidden="true">✓</span><p>{done.length ? 'Nákup je odškrtnutý.' : 'Přidej první položku.'}</p></div>}
-    {list.manual ? <ul>{open.map(row)}</ul> : list.categories.map(category=>{
-      const entries = open.filter(item=>item.category===category.id || (category.id==='other'&&!list.categories.some(entry=>entry.id===item.category))).sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id))
+    {list.manual ? <ul>{open.map(row)}</ul> : listCategories.map(category=>{
+      const entries = open.filter(item=>item.category===category.id || (category.id==='other'&&!listCategories.some(entry=>entry.id===item.category))).sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id))
       return entries.length || !list.hideEmpty ? <section key={category.id} className="category"><h2><span aria-hidden="true">{categoryIcons[category.id] ?? category.mark}</span>{category.label}<small>{entries.length}</small></h2><ul>{entries.map(item=>row(item))}</ul></section> : null
     })}
     {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>Nakoupeno <small>{done.length}</small></h2><button className="quiet" onClick={()=>setConfirmation({title:'Smazat všechny nakoupené položky?',run:()=>clearItems(list.id,done)})}>Vymazat</button></div><ul>{done.map(item=>row(item))}</ul></section>}
@@ -488,7 +489,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <form onSubmit={event=>{event.preventDefault();if(edit.name.trim()){action(saveItem(list.id,{...edit,name:edit.name.trim(),qty:edit.qty.trim()},edit.id));setEdit(null)}}}>
         <label>Název<input value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})} maxLength={120} required/></label>
         <label>Množství<input value={edit.qty} onChange={event=>setEdit({...edit,qty:event.target.value})} maxLength={80}/></label>
-        <label>Kategorie<select value={edit.category} onChange={event=>setEdit({...edit,category:event.target.value})}>{list.categories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}</select></label>
+        <label>Kategorie<select value={edit.category} onChange={event=>setEdit({...edit,category:event.target.value})}>{listCategories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}</select></label>
         <div className="inline"><button className="primary">Uložit</button><button type="button" className="danger" onClick={()=>{action(removeItem(list.id,edit.id));setEdit(null)}}>Odstranit</button></div>
       </form>
     </Dialog>}
@@ -535,11 +536,11 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         <label className="switch"><input type="checkbox" checked={list.hideEmpty} onChange={event=>action(patchList(list.id,{hideEmpty:event.target.checked}))}/>Skrýt prázdné kategorie</label>
         <label className="switch"><input type="checkbox" checked={list.manual} onChange={event=>action(patchList(list.id,{manual:event.target.checked}))}/>Ruční pořadí položek</label>
         <h3>Pořadí kategorií</h3>
-        <ul className="members">{list.categories.map((category,index)=><li key={category.id}>
-          {category.id.startsWith('custom-') ? <input aria-label={`Přejmenovat ${category.label}`} key={category.label} defaultValue={category.label} maxLength={50} onBlur={event=>{const label=event.target.value.trim();if(label&&label!==category.label)action(patchList(list.id,{categories:list.categories.map(entry=>entry.id===category.id?{...entry,label}:entry)}))}}/> : <span>{category.label}</span>}
-          <button className="icon" disabled={!index} aria-label={`Posunout ${category.label} nahoru`} onClick={()=>{const next=list.categories.slice();[next[index-1],next[index]]=[next[index],next[index-1]];action(patchList(list.id,{categories:next}))}}>↑</button>
+        <ul className="members">{listCategories.map((category,index)=><li key={category.id}>
+          {category.id.startsWith('custom-') ? <input aria-label={`Přejmenovat ${category.label}`} key={category.label} defaultValue={category.label} maxLength={50} onBlur={event=>{const label=event.target.value.trim();if(label&&label!==category.label)action(patchList(list.id,{categories:listCategories.map(entry=>entry.id===category.id?{...entry,label}:entry)}))}}/> : <span>{category.label}</span>}
+          <button className="icon" disabled={!index} aria-label={`Posunout ${category.label} nahoru`} onClick={()=>{const next=listCategories.slice();[next[index-1],next[index]]=[next[index],next[index-1]];action(patchList(list.id,{categories:next}))}}>↑</button>
         </li>)}</ul>
-        <form className="inline" onSubmit={event=>{event.preventDefault();if(!categoryName.trim())return;action(patchList(list.id,{categories:[...list.categories,{id:'custom-'+crypto.randomUUID(),label:categoryName.trim(),mark:'◇'}]}));setCategoryName('')}}><input value={categoryName} onChange={event=>setCategoryName(event.target.value)} maxLength={50} aria-label="Nová kategorie" placeholder="Nová kategorie"/><button className="secondary" disabled={list.categories.length>=50}>Přidat</button></form>
+        <form className="inline" onSubmit={event=>{event.preventDefault();if(!categoryName.trim())return;action(patchList(list.id,{categories:[...listCategories,{id:'custom-'+crypto.randomUUID(),label:categoryName.trim(),mark:'◇'}]}));setCategoryName('')}}><input value={categoryName} onChange={event=>setCategoryName(event.target.value)} maxLength={50} aria-label="Nová kategorie" placeholder="Nová kategorie"/><button className="secondary" disabled={listCategories.length>=50}>Přidat</button></form>
         {list.id!=='default-'+user.uid&&<button className="danger" onClick={()=>setConfirmation({title:'Smazat tento seznam?',run:()=>archiveList(list)})}>Smazat seznam</button>}
       </>}
     </Dialog>}
