@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createRoot } from 'react-dom/client'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { onSnapshot, type DocumentData, type Query } from 'firebase/firestore'
-import { auth, configured, login, listsQuery, itemsRef, historyRef, initDefault, archiveList, patchList, patchItem, createList, saveItem, clearItems, reopenCompletedItems, removeItem, moveItem, rotateInvite, joinList, addSharedMember, removeMember, rememberName, userName, type List, type Item, type History } from './db'
+import { auth, configured, login, listsQuery, itemsRef, historyRef, initDefault, archiveList, patchList, patchItem, createList, saveItem, clearItems, setItemsDone, removeItem, moveItem, rotateInvite, joinList, addSharedMember, removeMember, rememberName, userName, type List, type Item, type History } from './db'
 import { guessCategory, normalize, withAddedCategories } from './catalog'
 import { countOpenItems, effectiveListType, listTypeLabels, listTypes, remainingText, type ListType } from './list-types'
 import { newItemsMessage, useNewItems } from './new-items'
@@ -427,7 +427,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
   const [edit,setEdit] = useState<Item|null>(null)
   const [duplicate,setDuplicate] = useState<{item:Omit<Item,'id'>;match:Item}|null>(null)
   const [panel,setPanel] = useState<'share'|'options'|null>(null)
-  const [confirmation,setConfirmation] = useState<({title:string;reopen:true}|{title:string;reopen?:false;run:()=>Promise<unknown>})|null>(null)
+  const [confirmation,setConfirmation] = useState<({title:string;bulk:'reopen'|'complete'}|{title:string;bulk?:undefined;run:()=>Promise<unknown>})|null>(null)
   const [listName,setListName] = useState(list.name)
   const [categoryName,setCategoryName] = useState('')
   const nameInput = useRef<HTMLInputElement>(null)
@@ -490,12 +490,13 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>
       <button className="icon" aria-label="Skrýt upozornění na nové položky" onClick={activity.dismiss}>×</button>
     </div>}
+    {open.length>0 && <div className="bulk-active"><button className="secondary bulk-check" onClick={()=>setConfirmation({title:'Označit všechny nehotové položky jako hotové?',bulk:'complete'})}>✓ Odkliknout vše</button></div>}
     {open.length===0 && <div className="empty"><span aria-hidden="true">✓</span><p>{done.length ? labels.complete : labels.empty}</p></div>}
     {list.manual ? <ul>{open.map(row)}</ul> : !shopping ? <ul>{[...open].sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id)).map(item=>row(item))}</ul> : listCategories.map(category=>{
       const entries = open.filter(item=>item.category===category.id || (category.id==='other'&&!listCategories.some(entry=>entry.id===item.category))).sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id))
       return entries.length || !list.hideEmpty ? <section key={category.id} className="category"><h2><span aria-hidden="true">{categoryIcons[category.id] ?? category.mark}</span>{category.label}<small>{entries.length}</small></h2><ul>{entries.map(item=>row(item))}</ul></section> : null
     })}
-    {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>{labels.done} <small>{done.length}</small></h2><div className="bought-actions"><button className="secondary reopen-all" onClick={()=>setConfirmation({title:'Vrátit všechny potvrzené položky mezi nehotové?',reopen:true})}>↶ Vrátit vše</button><button className="quiet" onClick={()=>setConfirmation({title:labels.clear,run:()=>clearItems(list.id,done)})}>Vymazat</button></div></div><ul>{done.map(item=>row(item))}</ul></section>}
+    {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>{labels.done} <small>{done.length}</small></h2><div className="bought-actions"><button className="secondary reopen-all" onClick={()=>setConfirmation({title:'Vrátit všechny potvrzené položky mezi nehotové?',bulk:'reopen'})}>↶ Vrátit vše</button><button className="quiet" onClick={()=>setConfirmation({title:labels.clear,run:()=>clearItems(list.id,done)})}>Vymazat</button></div></div><ul>{done.map(item=>row(item))}</ul></section>}
     {edit && <Dialog title="Upravit položku" close={()=>setEdit(null)}>
       <form onSubmit={event=>{event.preventDefault();if(edit.name.trim()){action(saveItem(list.id,{...edit,name:edit.name.trim(),qty:edit.qty.trim()},edit.id));setEdit(null)}}}>
         <label>Název<input value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})} maxLength={120} required/></label>
@@ -557,7 +558,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         {list.id!=='default-'+user.uid&&<button className="danger" onClick={()=>setConfirmation({title:'Smazat tento seznam?',run:()=>archiveList(list)})}>Smazat seznam</button>}
       </>}
     </Dialog>}
-    {confirmation && <Dialog title={confirmation.title} close={()=>setConfirmation(null)}><div className="inline"><button className="secondary" onClick={()=>setConfirmation(null)}>Zrušit</button><button className={confirmation.reopen?"primary":"danger"} onClick={()=>{action(confirmation.reopen?reopenCompletedItems(list.id,done):confirmation.run());setConfirmation(null)}}>{confirmation.reopen?"Vrátit vše":"Potvrdit"}</button></div></Dialog>}
+    {confirmation && <Dialog title={confirmation.title} close={()=>setConfirmation(null)}><div className="inline"><button className="secondary" onClick={()=>setConfirmation(null)}>Zrušit</button><button className={confirmation.bulk?"primary":"danger"} onClick={()=>{action(confirmation.bulk?setItemsDone(list.id,items.rows,confirmation.bulk==='complete'):confirmation.run());setConfirmation(null)}}>{confirmation.bulk==='reopen'?"Vrátit vše":confirmation.bulk==='complete'?"Odkliknout vše":"Potvrdit"}</button></div></Dialog>}
   </>
 }
 
