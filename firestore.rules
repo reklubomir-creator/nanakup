@@ -19,13 +19,14 @@ service cloud.firestore {
       allow list: if member(resource.data);
       allow get: if (signed() && id == 'default-' + me()) || member(resource.data);
       allow create: if signed() && (!id.matches('default-.*') || id == 'default-' + me())
-        && request.resource.data.keys().hasOnly(['name','owner','memberIds','names','categories','manual','hideEmpty','archived','invite'])
+        && request.resource.data.keys().hasOnly(['name','owner','memberIds','names','categories','manual','hideEmpty','archived','invite','type'])
         && owner(request.resource.data) && request.resource.data.memberIds == [me()]
         && request.resource.data.names.keys().hasOnly([me()]) && name(request.resource.data.names[me()])
         && request.resource.data.invite == '' && request.resource.data.archived == false
         && name(request.resource.data.name) && validDisplay(request.resource.data);
       function validDisplay(data) {
-        return data.categories is list && data.categories.size() <= 50 && data.manual is bool && data.hideEmpty is bool;
+        return data.categories is list && data.categories.size() <= 50 && data.manual is bool && data.hideEmpty is bool
+          && data.get('type','shopping') in ['shopping','reminders','packing'];
       }
       function changes() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function onlyAddSelf(after, before) {
@@ -50,7 +51,7 @@ service cloud.firestore {
       }
       function ownerEdit(after,before) {
         return owner(before) && !before.archived
-          && changes().hasOnly(['name','memberIds','categories','manual','hideEmpty','archived','invite'])
+          && changes().hasOnly(['name','memberIds','categories','manual','hideEmpty','archived','invite','type'])
           && after.memberIds is list && me() in after.memberIds && before.memberIds.hasAll(after.memberIds)
           && name(after.name) && validDisplay(after) && after.archived is bool && short(after.invite,12)
           && (!changes().hasAny(['invite']) || (

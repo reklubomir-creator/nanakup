@@ -16,3 +16,16 @@ npx --yes firebase-tools functions:log --project nanakup-eab4d --only sendListUp
 ```
 
 Seskupování čeká 60 sekund od poslední zaznamenané změny a plánovač kontroluje frontu každou minutu. Odznaky na pozadí jsou součástí viditelného Web Push oznámení. Vypnutí oznámení pro konkrétní seznam potlačí jeho zprávy a jejich aktualizaci odznaku na pozadí, při otevření se odznak sčítá ze všech aktivních seznamů.
+
+## 0.9.20 – typy seznamů a počty
+
+V možnostech seznamu lze jako vlastník zvolit Nákup, Připomínky nebo Balení. Typ se synchronizuje v dokumentu seznamu, bez přepisování položek nebo kategorií. Staré seznamy bez typu zůstanou nákupní, kromě přesného názvu „Sbalit s sebou“, který zobrazí režim Balení. Přepnout je možné zpět.
+
+Počet neodškrtnutých položek používá stejnou kolekci i logiku jako detail seznamu a zachovává poslední zjištěný počet při opětovném připojení posluchače. Detail aktualizuje přehled stejným počtem.
+
+Před nasazením frontendu nasaď aktualizovaná Firestore pravidla (zpětně kompatibilní):
+```sh
+npx --yes firebase-tools deploy --project nanakup-eab4d --only firestore:rules
+```
+
+Test: `node --test src/list-types.test.mjs functions/push-routing.test.js` (Node 24).

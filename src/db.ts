@@ -5,13 +5,14 @@ import { firebaseConfig } from './firebase-config'
 import { pushConfigured } from './push-config'
 import { storedDevice } from './push-device-storage'
 import { categories, normalize, type Category } from './catalog'
+import { effectiveListType, type ListType } from './list-types'
 
 export const configured = firebaseConfig.apiKey !== 'unconfigured'
 export const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const db = initializeFirestore(app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})})
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider())
-export type List = { id: string; name: string; owner: string; memberIds: string[]; names: Record<string,string>; categories: Category[]; manual: boolean; hideEmpty: boolean; archived: boolean; invite: string }
+export type List = { id: string; type?: ListType; name: string; owner: string; memberIds: string[]; names: Record<string,string>; categories: Category[]; manual: boolean; hideEmpty: boolean; archived: boolean; invite: string }
 export type Item = { id: string; name: string; qty: string; category: string; done: boolean; rank: number; author: string }
 export type History = { id: string; name: string; qty: string; category: string; count: number }
 export const listRef = (id: string) => doc(db,'lists',id)
@@ -20,8 +21,8 @@ export const historyRef = (id: string) => collection(listRef(id),'history')
 export const listsQuery = (uid: string) => query(collection(db,'lists'),where('memberIds','array-contains',uid))
 export const itemRef = (id: string, item: string) => doc(itemsRef(id),item)
 export const userName = (user: User) => user.displayName || 'Člen'
-export function listData(name: string, user: User) {
-  return {name,owner:user.uid,memberIds:[user.uid],names:{[user.uid]:userName(user)},categories,manual:false,hideEmpty:true,archived:false,invite:''}
+export function listData(name: string, user: User, type:ListType=effectiveListType({name})) {
+  return {name,type,owner:user.uid,memberIds:[user.uid],names:{[user.uid]:userName(user)},categories,manual:false,hideEmpty:true,archived:false,invite:''}
 }
 export async function initDefault(user: User) {
   const ref = listRef('default-' + user.uid)
@@ -29,9 +30,9 @@ export async function initDefault(user: User) {
     if (!(await transaction.get(ref)).exists()) transaction.set(ref,listData('Běžný nákup',user))
   })
 }
-export function createList(name: string, user: User) {
+export function createList(name: string, user: User, type?:ListType) {
   const ref = doc(collection(db,'lists'))
-  return setDoc(ref,listData(name,user)).then(() => ref.id)
+  return setDoc(ref,listData(name,user,type)).then(() => ref.id)
 }
 function commitListChange(id: string, batch: ReturnType<typeof writeBatch>, membership?: { affected: string[]; added?: string }) {
   const uid = auth.currentUser?.uid

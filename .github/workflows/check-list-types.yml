@@ -1,0 +1,20 @@
+name: Check NaNákup list types
+on:
+  push:
+    branches: [list-types-and-counts]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test src/list-types.test.mjs functions/push-routing.test.js
+      - run: npm run build

@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
-import { onSnapshot, query, where, type DocumentData, type Query } from 'firebase/firestore'
+import { onSnapshot, type DocumentData, type Query } from 'firebase/firestore'
 import { auth, configured, login, listsQuery, itemsRef, historyRef, initDefault, archiveList, patchList, patchItem, createList, saveItem, clearItems, removeItem, moveItem, rotateInvite, joinList, addSharedMember, removeMember, rememberName, userName, type List, type Item, type History } from './db'
 import { guessCategory, normalize, withAddedCategories } from './catalog'
+import { countOpenItems, effectiveListType, listTypeLabels, listTypes, remainingText, type ListType } from './list-types'
 import { newItemsMessage, useNewItems } from './new-items'
 import { updateAppBadge } from './app-badge.js'
 import { registerPush, unregisterPush, storedDevice, changePushPreference, type PushDevice } from './push-device'
@@ -163,12 +164,16 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
 
   const [pushDevice,setPushDevice] = useState<PushDevice|null>(()=>storedDevice(user.uid))
   const [remainingByList,setRemainingByList] = useState<ReadonlyMap<string,number>>(() => new Map())
+  const reportCount = useCallback((id:string,count:number) => setRemainingByList(previous=>{
+    if (previous.get(id)===count) return previous
+    const next=new Map(previous);next.set(id,count);return next
+  }),[])
 
   useEffect(() => {
     if (!key) return
     const ids = JSON.parse(activeIdsKey) as string[]
-    const counts = new Map<string, number>()
     const loaded = new Set<string>()
+    setRemainingByList(previous=>new Map([...previous].filter(([id])=>ids.includes(id))))
 
     if (!ids.length) {
       setRemainingByList(new Map())
@@ -177,20 +182,19 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
 
     const subscriptions = ids.map(id =>
       onSnapshot(
-        query(itemsRef(id), where('done', '==', false)),
+        itemsRef(id),
         {includeMetadataChanges:true},
         snapshot => {
-          if (snapshot.metadata.fromCache && snapshot.empty && !loaded.has(id)) return
-          counts.set(id, snapshot.size)
+          if (snapshot.metadata.fromCache && snapshot.empty && !snapshot.metadata.hasPendingWrites && !loaded.has(id)) return
           loaded.add(id)
-          setRemainingByList(new Map(counts))
+          reportCount(id,countOpenItems(snapshot.docs.map(row=>row.data() as Pick<Item,'done'>)))
         },
         error => console.warn('Badge count unavailable', id, error)
       )
     )
 
     return () => subscriptions.forEach(unsubscribe => unsubscribe())
-  }, [activeIdsKey,key,listsCached])
+  }, [activeIdsKey,key,listsCached,online,reportCount])
 
   useEffect(() => {
     if (!key || listsCached) return
@@ -309,16 +313,16 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
   }
   return <main className="workspace">
     {list ? <>
-      <nav className="list-nav" aria-label="Nákupní seznamy">
+      <nav className="list-nav" aria-label="Seznamy">
         <button className="secondary" onClick={()=>openList('')}>← Přehled</button>
         <select aria-label="Vybrat seznam" value={list.id} onChange={event=>openList(event.target.value,true)}>
           {lists.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>
       </nav>
-      <ShoppingList key={list.id} list={list} sharedLists={lists} user={user} online={online} fail={fail} notify={notify} pushDevice={pushDevice} setPushDevice={setPushDevice}/>
+      <ShoppingList key={list.id} list={list} sharedLists={lists} user={user} online={online} fail={fail} notify={notify} pushDevice={pushDevice} setPushDevice={setPushDevice} reportCount={reportCount}/>
     </> : <section className="overview">
       <div className="overview-heading">
-        <h1>Nákupní seznamy</h1>
+        <h1>Moje seznamy</h1>
         {(lists.length>1 || ordering) && <button className="secondary" aria-pressed={ordering}
           onClick={()=>{setOrdering(!ordering);setRevealedList('')}}>{ordering?'Hotovo':'Seřadit'}</button>}
       </div>
@@ -358,7 +362,7 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
       </form>
       <section>
         <strong>Oznámení</strong>
-        <p><small>Upozornění na změny sdílených nákupních seznamů na tomto zařízení.</small></p>
+        <p><small>Upozornění na změny sdílených seznamů na tomto zařízení.</small></p>
         <button className="secondary" type="button"
           disabled={!online || pushBusy || !pushConfigured}
           onClick={()=>void togglePush()}>
@@ -372,10 +376,16 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
   </main>
 }
 
-type ShoppingProps = {list:List;sharedLists:List[];user:User;online:boolean;fail:(error:unknown)=>void;notify:(text:string)=>void;pushDevice:PushDevice|null;setPushDevice:(device:PushDevice|null)=>void}
-function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPushDevice}:ShoppingProps) {
+type ShoppingProps = {reportCount:(id:string,count:number)=>void;list:List;sharedLists:List[];user:User;online:boolean;fail:(error:unknown)=>void;notify:(text:string)=>void;pushDevice:PushDevice|null;setPushDevice:(device:PushDevice|null)=>void}
+function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPushDevice,reportCount}:ShoppingProps) {
+  const listType=effectiveListType(list)
+  const labels=listTypeLabels[listType]
+  const shopping=listType==='shopping'
   const listCategories = withAddedCategories(list.categories)
   const items = useDocuments<Item>(()=>itemsRef(list.id),list.id,fail)
+  useEffect(()=>{
+    if(items.key===list.id && (!items.cached || items.rows.length>0 || items.pending)) reportCount(list.id,countOpenItems(items.rows))
+  },[items.key,items.cached,items.pending,items.rows,list.id,reportCount])
   const activity = useNewItems(list.id, user.uid, items.rows, items.key === list.id && !items.cached && !items.pending)
   const historyItems = useDocuments<History>(()=>historyRef(list.id),list.id,fail).rows
   const [draft,setDraft] = useState('')
@@ -432,14 +442,14 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
     const name = draft.trim()
     if (!name) {nameInput.current?.focus();return}
     const known = historyItems.find(entry=>normalize(entry.name)===normalize(name))
-    const item = {name,qty:qty.trim(),category:known?.category || guessCategory(name),done:false,rank:Math.max(Date.now(),(open.at(-1)?.rank ?? 0)+1),author:user.uid}
+    const item = {name,qty:qty.trim(),category:shopping?(known?.category || guessCategory(name)):'other',done:false,rank:Math.max(Date.now(),(open.at(-1)?.rank ?? 0)+1),author:user.uid}
     const match = open.find(entry=>normalize(entry.name)===normalize(name))
     if (match) {setDuplicate({item,match});return}
     finishAdd(item)
   }
   function finishAdd(item:Omit<Item,'id'>,merge?:Item) {
     const merged = merge && merge.qty && item.qty ? merge.qty+' + '+item.qty : merge?.qty || item.qty
-    if (merge && merged.length>80) {notify('Sloučené množství je příliš dlouhé. Uprav množství položky.');return}
+    if (merge && merged.length>80) {notify(listType==='reminders'?'Sloučená poznámka je příliš dlouhá.':'Sloučené množství je příliš dlouhé. Uprav množství položky.');return}
     action(saveItem(list.id,merge ? {...item,qty:merged,category:merge.category}:item,undefined,merge?.id))
     setDuplicate(null);setDraft('');setQty('');setSuggest(false)
     if (duplicate) requestAnimationFrame(()=>nameInput.current?.focus())
@@ -464,13 +474,13 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
   }
   return <>
     <section className="list-heading">
-      <div><div className="sync" data-status={!online ? "offline" : items.pending || items.cached ? "pending" : "ready"} aria-live="polite"><span/>{!online?'Offline':items.pending?'Synchronizuji…':items.cached?'Načítám změny…':'Synchronizováno'}</div><h1><ListTitle list={list}/></h1><p>{open.length===0?'Vše odškrtnuto':`${open.length} ${open.length===1?'položka':open.length<5?'položky':'položek'} k nákupu`}</p></div>
+      <div><div className="sync" data-status={!online ? "offline" : items.pending || items.cached ? "pending" : "ready"} aria-live="polite"><span/>{!online?'Offline':items.pending?'Synchronizuji…':items.cached?'Načítám změny…':'Synchronizováno'}</div><h1><ListTitle list={list}/></h1><p>{remainingText(listType,open.length)}</p></div>
       <div className="heading-actions"><button className="secondary" onClick={()=>setPanel('share')}>Sdílet</button><button className="icon" aria-label="Možnosti seznamu" onClick={()=>{setListName(list.name);setPanel('options')}}>⋮</button></div>
     </section>
     <div className="entry">
       <form className="add" onSubmit={add}>
-        <input ref={nameInput} value={draft} onChange={event=>{setDraft(event.target.value);setSuggest(true)}} onFocus={()=>setSuggest(true)} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();qtyInput.current?.focus();setSuggest(false)} if(event.key==='Escape')setSuggest(false)}} placeholder="Co koupit?" aria-label="Název položky" enterKeyHint="next" maxLength={120} autoComplete="off"/>
-        <input ref={qtyInput} value={qty} onFocus={()=>setSuggest(false)} onChange={event=>setQty(event.target.value)} placeholder="Množství" aria-label="Množství" enterKeyHint="done" maxLength={80} autoComplete="off"/>
+        <input ref={nameInput} value={draft} onChange={event=>{setDraft(event.target.value);setSuggest(true)}} onFocus={()=>setSuggest(true)} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();qtyInput.current?.focus();setSuggest(false)} if(event.key==='Escape')setSuggest(false)}} placeholder={labels.placeholder} aria-label="Název položky" enterKeyHint="next" maxLength={120} autoComplete="off"/>
+        <input ref={qtyInput} value={qty} onFocus={()=>setSuggest(false)} onChange={event=>setQty(event.target.value)} placeholder={labels.quantity} aria-label={labels.quantity} enterKeyHint="done" maxLength={80} autoComplete="off"/>
         <button className="add-button" aria-label="Přidat položku" onPointerDown={event=>event.preventDefault()}>✓</button>
       </form>
       {suggestions.length>0 && <div className="suggestions" aria-label="Návrhy z historie">{suggestions.map(entry=><button key={entry.id} onPointerDown={event=>event.preventDefault()} onClick={()=>{setDraft(entry.name);setQty(entry.qty);setSuggest(false);qtyInput.current?.focus()}}>{entry.name}<span>{entry.qty}</span></button>)}</div>}
@@ -480,21 +490,21 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>
       <button className="icon" aria-label="Skrýt upozornění na nové položky" onClick={activity.dismiss}>×</button>
     </div>}
-    {open.length===0 && <div className="empty"><span aria-hidden="true">✓</span><p>{done.length ? 'Nákup je odškrtnutý.' : 'Přidej první položku.'}</p></div>}
-    {list.manual ? <ul>{open.map(row)}</ul> : listCategories.map(category=>{
+    {open.length===0 && <div className="empty"><span aria-hidden="true">✓</span><p>{done.length ? labels.complete : labels.empty}</p></div>}
+    {list.manual ? <ul>{open.map(row)}</ul> : !shopping ? <ul>{[...open].sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id)).map(item=>row(item))}</ul> : listCategories.map(category=>{
       const entries = open.filter(item=>item.category===category.id || (category.id==='other'&&!listCategories.some(entry=>entry.id===item.category))).sort((a,b)=>a.name.localeCompare(b.name,'cs') || a.id.localeCompare(b.id))
       return entries.length || !list.hideEmpty ? <section key={category.id} className="category"><h2><span aria-hidden="true">{categoryIcons[category.id] ?? category.mark}</span>{category.label}<small>{entries.length}</small></h2><ul>{entries.map(item=>row(item))}</ul></section> : null
     })}
-    {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>Nakoupeno <small>{done.length}</small></h2><button className="quiet" onClick={()=>setConfirmation({title:'Smazat všechny nakoupené položky?',run:()=>clearItems(list.id,done)})}>Vymazat</button></div><ul>{done.map(item=>row(item))}</ul></section>}
+    {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>{labels.done} <small>{done.length}</small></h2><button className="quiet" onClick={()=>setConfirmation({title:labels.clear,run:()=>clearItems(list.id,done)})}>Vymazat</button></div><ul>{done.map(item=>row(item))}</ul></section>}
     {edit && <Dialog title="Upravit položku" close={()=>setEdit(null)}>
       <form onSubmit={event=>{event.preventDefault();if(edit.name.trim()){action(saveItem(list.id,{...edit,name:edit.name.trim(),qty:edit.qty.trim()},edit.id));setEdit(null)}}}>
         <label>Název<input value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})} maxLength={120} required/></label>
-        <label>Množství<input value={edit.qty} onChange={event=>setEdit({...edit,qty:event.target.value})} maxLength={80}/></label>
-        <label>Kategorie<select value={edit.category} onChange={event=>setEdit({...edit,category:event.target.value})}>{listCategories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}</select></label>
+        <label>{labels.quantity}<input value={edit.qty} onChange={event=>setEdit({...edit,qty:event.target.value})} maxLength={80}/></label>
+        {shopping && <label>Kategorie<select value={edit.category} onChange={event=>setEdit({...edit,category:event.target.value})}>{listCategories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}</select></label>}
         <div className="inline"><button className="primary">Uložit</button><button type="button" className="danger" onClick={()=>{action(removeItem(list.id,edit.id));setEdit(null)}}>Odstranit</button></div>
       </form>
     </Dialog>}
-    {duplicate && <Dialog title="Položka už je v seznamu" close={()=>setDuplicate(null)}><p>{duplicate.match.name} {duplicate.match.qty}</p><div className="inline"><button className="primary" onClick={()=>finishAdd(duplicate.item,duplicate.match)}>Sloučit množství</button><button className="secondary" onClick={()=>finishAdd(duplicate.item)}>Přidat zvlášť</button></div></Dialog>}
+    {duplicate && <Dialog title="Položka už je v seznamu" close={()=>setDuplicate(null)}><p>{duplicate.match.name} {duplicate.match.qty}</p><div className="inline"><button className="primary" onClick={()=>finishAdd(duplicate.item,duplicate.match)}>{labels.merge}</button><button className="secondary" onClick={()=>finishAdd(duplicate.item)}>Přidat zvlášť</button></div></Dialog>}
     {panel==='share' && <Dialog title="Sdílení seznamu" close={()=>setPanel(null)}>
       <div className="share-block">{list.invite ? <>
         <div className="share-code">{list.invite.match(/.{1,4}/g)?.join('–')}</div>
@@ -532,16 +542,18 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         Počítat položky tohoto seznamu do odznaku
       </label>}
       <button className="secondary" onClick={exportList}>Exportovat jako text</button>
+      <label>Typ seznamu<select aria-label="Typ seznamu" value={listType} disabled={!owner} onChange={event=>action(patchList(list.id,{type:event.target.value as ListType}))}>{listTypes.map(type=><option key={type} value={type}>{listTypeLabels[type].label}</option>)}</select></label>
+      {!owner && <small>Typ sdíleného seznamu může změnit vlastník.</small>}
       {owner && <>
         <form className="inline" onSubmit={event=>{event.preventDefault();if(listName.trim())action(patchList(list.id,{name:listName.trim()}))}}><input value={listName} onChange={event=>setListName(event.target.value)} aria-label="Název seznamu" maxLength={120}/><button className="secondary">Přejmenovat</button></form>
-        <label className="switch"><input type="checkbox" checked={list.hideEmpty} onChange={event=>action(patchList(list.id,{hideEmpty:event.target.checked}))}/>Skrýt prázdné kategorie</label>
+        {shopping && <label className="switch"><input type="checkbox" checked={list.hideEmpty} onChange={event=>action(patchList(list.id,{hideEmpty:event.target.checked}))}/>Skrýt prázdné kategorie</label>}
         <label className="switch"><input type="checkbox" checked={list.manual} onChange={event=>action(patchList(list.id,{manual:event.target.checked}))}/>Ruční pořadí položek</label>
-        <h3>Pořadí kategorií</h3>
+        {shopping && <><h3>Pořadí kategorií</h3>
         <ul className="members">{listCategories.map((category,index)=><li key={category.id}>
           {category.id.startsWith('custom-') ? <input aria-label={`Přejmenovat ${category.label}`} key={category.label} defaultValue={category.label} maxLength={50} onBlur={event=>{const label=event.target.value.trim();if(label&&label!==category.label)action(patchList(list.id,{categories:listCategories.map(entry=>entry.id===category.id?{...entry,label}:entry)}))}}/> : <span>{category.label}</span>}
           <button className="icon" disabled={!index} aria-label={`Posunout ${category.label} nahoru`} onClick={()=>{const next=listCategories.slice();[next[index-1],next[index]]=[next[index],next[index-1]];action(patchList(list.id,{categories:next}))}}>↑</button>
         </li>)}</ul>
-        <form className="inline" onSubmit={event=>{event.preventDefault();if(!categoryName.trim())return;action(patchList(list.id,{categories:[...listCategories,{id:'custom-'+crypto.randomUUID(),label:categoryName.trim(),mark:'◇'}]}));setCategoryName('')}}><input value={categoryName} onChange={event=>setCategoryName(event.target.value)} maxLength={50} aria-label="Nová kategorie" placeholder="Nová kategorie"/><button className="secondary" disabled={listCategories.length>=50}>Přidat</button></form>
+        <form className="inline" onSubmit={event=>{event.preventDefault();if(!categoryName.trim())return;action(patchList(list.id,{categories:[...listCategories,{id:'custom-'+crypto.randomUUID(),label:categoryName.trim(),mark:'◇'}]}));setCategoryName('')}}><input value={categoryName} onChange={event=>setCategoryName(event.target.value)} maxLength={50} aria-label="Nová kategorie" placeholder="Nová kategorie"/><button className="secondary" disabled={listCategories.length>=50}>Přidat</button></form></>}
         {list.id!=='default-'+user.uid&&<button className="danger" onClick={()=>setConfirmation({title:'Smazat tento seznam?',run:()=>archiveList(list)})}>Smazat seznam</button>}
       </>}
     </Dialog>}
