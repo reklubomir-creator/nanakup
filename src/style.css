@@ -63,6 +63,9 @@ ul{margin:0;padding:0;list-style:none}
 .done .checkbox{background:var(--lavender)}
 .bought-title,.dialog-head,.members li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bought{margin-top:23px}
+.bought-title{flex-wrap:wrap}
+.bought-actions{display:flex;align-items:center;gap:4px;margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
+.reopen-all{font-size:14px;padding-inline:10px}
 .empty{text-align:center;color:var(--muted);padding:22px;border:1px dashed var(--line);border-radius:13px;margin:12px 0}
 .empty span{font-size:20px;color:var(--green)}
 dialog{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;width:min(480px,calc(100vw - 28px));max-height:85dvh;padding:16px;overflow:auto}

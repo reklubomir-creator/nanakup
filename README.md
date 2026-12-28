@@ -1,4 +1,4 @@
-# NaNákup 0.9.18
+# NaNákup 0.9.21
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -29,3 +29,7 @@ npx --yes firebase-tools deploy --project nanakup-eab4d --only firestore:rules
 ```
 
 Test: `node --test src/list-types.test.mjs functions/push-routing.test.js` (Node 24).
+
+## 0.9.21 – hromadné vrácení položek
+
+U potvrzených položek je tlačítko „Vrátit vše“. Po potvrzení pouze odškrtne dokončené položky v aktuálním seznamu (nákup, balení i připomínky). Množství, kategorie, pořadí a historie zůstávají zachovány. Změny sdíleného seznamu se synchronizují běžným způsobem; vymazání je samostatná akce. Bez změny Firebase pravidel nebo funkcí.

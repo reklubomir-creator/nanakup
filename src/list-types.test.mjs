@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {effectiveListType,remainingText,listTypeLabels,countOpenItems} from './list-types.ts'
+import {effectiveListType,remainingText,listTypeLabels,countOpenItems,completedItemBatches} from './list-types.ts'
 test('legacy list types and explicit shared settings',()=>{
  assert.equal(effectiveListType({name:'Sbalit s sebou'}),'packing')
  assert.equal(effectiveListType({name:' Běžný nákup '}),'shopping')
@@ -19,4 +19,19 @@ test('overview matches detail including legacy items',()=>{
  assert.equal(countOpenItems([{done:false},{done:false},{done:false},{done:true}]),3)
  assert.equal(countOpenItems([{done:true}]),0)
  assert.equal(countOpenItems([{}]),1)
+})
+
+test('reset targets only completed items and keeps IDs unique',()=>{
+ const rows=[{id:'a',done:false},{id:'b',done:true,qty:'2',rank:4},{id:'c'},{id:'b',done:true}]
+ assert.deepEqual(completedItemBatches(rows),[['b']])
+ assert.equal(rows[1].done,true)
+ assert.equal(rows[1].qty,'2')
+ assert.deepEqual(completedItemBatches([{id:'a',done:false}]),[])
+})
+test('reset chunks large lists within the Firestore batch limit',()=>{
+ const rows=Array.from({length:901},(_,i)=>({id:String(i),done:i!==0}))
+ const batches=completedItemBatches(rows)
+ assert.deepEqual(batches.map(batch=>batch.length),[400,400,100])
+ assert.equal(batches.flat().length,900)
+ assert.equal(batches.flat().includes('0'),false)
 })

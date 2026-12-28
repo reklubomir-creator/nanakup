@@ -5,7 +5,7 @@ import { firebaseConfig } from './firebase-config'
 import { pushConfigured } from './push-config'
 import { storedDevice } from './push-device-storage'
 import { categories, normalize, type Category } from './catalog'
-import { effectiveListType, type ListType } from './list-types'
+import { completedItemBatches, effectiveListType, type ListType } from './list-types'
 
 export const configured = firebaseConfig.apiKey !== 'unconfigured'
 export const app = initializeApp(firebaseConfig)
@@ -80,6 +80,14 @@ export async function clearItems(list: string, items: Item[]) {
     const batch = writeBatch(db)
     items.slice(i,i+400).forEach(item => batch.delete(itemRef(list,item.id)))
     await commitListChange(list, batch)
+  }
+}
+export async function reopenCompletedItems(list: string, items: readonly Item[]) {
+  // Update only the check state; keep ids, quantities, categories, rank and author.
+  for (const ids of completedItemBatches(items)) {
+    const batch = writeBatch(db)
+    ids.forEach(id => batch.update(itemRef(list,id),{done:false}))
+    await commitListChange(list,batch)
   }
 }
 export function moveItem(list: string, first: Item, second: Item) {

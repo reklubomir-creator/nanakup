@@ -1,7 +1,7 @@
 name: Check NaNákup list types
 on:
   push:
-    branches: [list-types-and-counts]
+    branches: [list-types-and-counts, bulk-reopen]
   pull_request:
     branches: [main]
 permissions:

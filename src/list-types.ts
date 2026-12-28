@@ -19,3 +19,11 @@ export function remainingText(type:ListType,count:number):string {
 export function countOpenItems(items:readonly {done?:boolean}[]):number {
   return items.filter(item=>!item.done).length
 }
+
+// Only checked items belong to a reset; chunks leave room for the push actor write.
+export function completedItemBatches<T extends {id:string;done?:boolean}>(items:readonly T[]):string[][] {
+  const ids=[...new Set(items.filter(item=>item.done===true).map(item=>item.id))]
+  const batches:string[][]=[]
+  for(let i=0;i<ids.length;i+=400) batches.push(ids.slice(i,i+400))
+  return batches
+}
