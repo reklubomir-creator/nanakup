@@ -352,7 +352,7 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
       </div>
     </section>}
     {menu==='join' && <Dialog title="Připojit se k seznamu" close={()=>setMenu(null)}>
-      <form onSubmit={join}><label>Kód pozvánky<input value={code} onChange={event=>setCode(event.target.value.toUpperCase())} autoCapitalizers" autoComplete="off" maxLength={24} required/></label>
+      <form onSubmit={join}><label>Kód pozvánky<input value={code} onChange={event=>setCode(event.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" maxLength={24} required/></label>
         <button className="primary" disabled={busy || !online}>Připojit se</button>
       </form>
     </Dialog>}
