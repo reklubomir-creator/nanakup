@@ -1,4 +1,4 @@
-# NaNákup 0.9.22
+# NaNákup 0.9.24
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -40,3 +40,6 @@ Nad nehotovými položkami je tlačítko „Odkliknout vše“. Po potvrzení oz
 
 ### 0.9.23 – import PDF
 Ve vybraném seznamu je tlačítko **Import z PDF**. Soubor s textem zpracuje PDF.js přímo v prohlížeči; dodací listy Rohlíku rozpoznává včetně počtů kusů a součtů vážených balení. Obecné textové seznamy se zobrazí jako návrh k úpravě. Uložení přidá pouze vybrané položky, stávající položky nemění. Obrázkové skeny bez textové vrstvy se zatím nenačítají. Limit 20 MB, 30 stran, 150 položek na import.
+
+### 0.9.24 – import fotky, fotoaparátu a schránky
+Import položek podporuje výběr PDF, obrázku, zadní fotoaparát a vložení ze schránky (PDF nebo obrázek, pokud prohlížeč předá soubor, případně text). Rozpoznávání češtiny a angličtiny probíhá lokálně pomocí Tesseract.js; načítá se až při prvním použití, bez nahrávání fotky na server. U každé položky zůstává upravitelný náhled před uložením. Na iOS je přístup ke schránce omezený Safari; pokud soubor nelze vložit, použij výběr souboru nebo vložený text. Textová PDF zůstávají podporována; obrazové PDF lze vyfotit nebo převést na obrázek.

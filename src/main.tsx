@@ -478,7 +478,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         const known=historyItems.find(entry=>normalize(entry.name)===normalize(row.name))
         return {...row,category:shopping?(known?.category||guessCategory(row.name)):'other',done:false,rank:firstRank+index,author:user.uid}
       }))
-      setPanel(null);notify('Importováno '+rows.length+' položek z PDF.')
+      setPanel(null);notify('Importováno '+rows.length+' položek.')
     }catch(error){fail(error)}
     finally{setPdfSaving(false)}
   }
@@ -501,7 +501,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       </form>
       {suggestions.length>0 && <div className="suggestions" aria-label="Návrhy z historie">{suggestions.map(entry=><button key={entry.id} onPointerDown={event=>event.preventDefault()} onClick={()=>{setDraft(entry.name);setQty(entry.qty);setSuggest(false);qtyInput.current?.focus()}}>{entry.name}<span>{entry.qty}</span></button>)}</div>}
     </div>
-    <div className="pdf-launch"><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import z PDF</button></div>
+    <div className="pdf-launch"><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import PDF / fotky</button></div>
     <div className="activity-status" role="status" aria-atomic="true">{activity.count > 0 && newItemsMessage(activity.count)}</div>
     {activity.count > 0 && <div className="activity-banner">
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>
@@ -544,7 +544,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <h3>Členové</h3><ul className="members">{list.memberIds.map(uid=><li key={uid}><span>{list.names[uid] || 'Člen'}{uid===list.owner?' · vlastník':''}</span>{owner && uid!==user.uid&&<button className="quiet" disabled={!online} onClick={()=>setConfirmation({title:`Odebrat člena ${list.names[uid] || 'Člen'}?`,run:()=>removeMember(list,uid,true)})}>Odebrat</button>}</li>)}</ul>
       {!owner && <button className="danger" disabled={!online} onClick={()=>setConfirmation({title:'Opustit sdílený seznam?',run:()=>removeMember(list,user.uid,false)})}>Opustit seznam</button>}
     </Dialog>}
-    {panel==='pdf' && <Dialog title="Import z PDF" close={()=>{if(!pdfSaving)setPanel(null)}}><PdfImportForm listName={list.name} existing={open.map(item=>item.name)} online={online} saving={pdfSaving} save={importPdf}/></Dialog>}
+    {panel==='pdf' && <Dialog title="Import položek" close={()=>{if(!pdfSaving)setPanel(null)}}><PdfImportForm listName={list.name} existing={open.map(item=>item.name)} online={online} saving={pdfSaving} save={importPdf}/></Dialog>}
     {panel==='options' && <Dialog title="Možnosti seznamu" close={()=>setPanel(null)}>
       {pushDevice && <label className="switch">
         <input type="checkbox"
@@ -561,7 +561,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
         Počítat položky tohoto seznamu do odznaku
       </label>}
       <button className="secondary" onClick={exportList}>Exportovat jako text</button>
-      <button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Importovat z PDF</button>
+      <button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Importovat položky</button>
       <label>Typ seznamu<select aria-label="Typ seznamu" value={listType} disabled={!owner} onChange={event=>action(patchList(list.id,{type:event.target.value as ListType}))}>{listTypes.map(type=><option key={type} value={type}>{listTypeLabels[type].label}</option>)}</select></label>
       {!owner && <small>Typ sdíleného seznamu může změnit vlastník.</small>}
       {owner && <>

@@ -7,6 +7,7 @@ export default defineConfig({
     registerType: 'autoUpdate',
     includeAssets: ['icon-192.png','icon-512.png'],
     strategies: 'injectManifest',
+    injectManifest: {globIgnores: ['**/tesseract-core*','**/*.traineddata*.gz','**/ces.traineddata*','**/eng.traineddata*']},
     srcDir: 'src',
     filename: 'sw.js',
     manifest: {

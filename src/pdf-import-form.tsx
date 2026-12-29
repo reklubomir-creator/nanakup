@@ -1,46 +1,98 @@
-import {useRef,useState,type ChangeEvent} from 'react'
+import {useRef,useState,type ChangeEvent,type ClipboardEvent} from 'react'
 import {normalize} from './catalog'
 import {readPdf} from './pdf-read'
-import type {PdfItem} from './pdf-import'
+import {materialKind,readPastedText} from './import-material'
+import type {PdfItem,PdfImportResult} from './pdf-import'
 type Row=PdfItem & {selected:boolean}
 export function PdfImportForm({listName,existing,online,saving,save}:{listName:string;existing:string[];online:boolean;saving:boolean;save:(rows:PdfItem[])=>Promise<void>}){
   const [rows,setRows]=useState<Row[]>([])
   const [warnings,setWarnings]=useState<string[]>([])
-  const [fileName,setFileName]=useState('')
   const [error,setError]=useState('')
   const [reading,setReading]=useState(false)
+  const [progress,setProgress]=useState('')
+  const [text,setText]=useState('')
   const generation=useRef(0)
-  const fileInput=useRef<HTMLInputElement>(null)
+  const pasteArea=useRef<HTMLTextAreaElement>(null)
   const duplicate=(name:string)=>existing.some(item=>normalize(item)===normalize(name))
   const selected=rows.filter(row=>row.selected&&row.name.trim())
-  async function choose(event:ChangeEvent<HTMLInputElement>){
-    const file=event.target.files?.[0]
-    if(!file)return
+  async function load(task:(report:(value:string)=>void)=>Promise<PdfImportResult>,message:string){
     const id=++generation.current
-    setReading(true);setError('');setRows([]);setWarnings([]);setFileName(file.name)
+    setReading(true);setError('');setRows([]);setWarnings([]);setProgress(message)
     try{
-      const result=await readPdf(file)
+      const result=await task(value=>{if(id===generation.current)setProgress(value)})
       if(id!==generation.current)return
       setRows(result.items.map(item=>({...item,selected:!duplicate(item.name)})));setWarnings(result.warnings)
     }catch(error){
-      if(id===generation.current)setError(error instanceof Error?error.message:'PDF se nepodařilo načíst.')
+      if(id===generation.current)setError(error instanceof Error?error.message:'Soubor se nepodařilo načíst.')
     }finally{
       if(id===generation.current)setReading(false)
     }
   }
+  async function readFile(file:File){
+    const kind=materialKind(file)
+    if(kind==='pdf')return load(()=>readPdf(file),'Načítám položky z PDF…')
+    if(kind==='image')return load(async report=>(await import('./photo-read')).readPhoto(file,report),'Načítám fotku…')
+    setError('Vyber PDF nebo obrázek (JPG, PNG, apod.).')
+  }
+  function choose(event:ChangeEvent<HTMLInputElement>){
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(file)void readFile(file)
+  }
+  function pasted(event:ClipboardEvent<HTMLTextAreaElement>){
+    if(reading||saving)return
+    const file=Array.from(event.clipboardData.files).find(file=>materialKind(file)!=='unknown')||
+      Array.from(event.clipboardData.items).map(item=>item.kind==='file'?item.getAsFile():null).find(file=>file&&materialKind(file)!=='unknown')
+    if(file){event.preventDefault();void readFile(file);return}
+    const value=event.clipboardData.getData('text/plain')
+    if(value){event.preventDefault();setText(value);void load(async()=>readPastedText(value),'Načítám vložený text…')}
+  }
+  async function clipboard(){
+    setError('')
+    try{
+      if(navigator.clipboard?.read){
+        try {
+          const items=await navigator.clipboard.read()
+          for(const item of items){
+            const mime=item.types.find(type=>type==='application/pdf')||item.types.find(type=>type.startsWith('image/'))
+            if(mime){const blob=await item.getType(mime);await readFile(new File([blob],mime==='application/pdf'?'schranka.pdf':'schranka.png',{type:mime}));return}
+          }
+          for(const item of items){
+            if(item.types.includes('text/plain')){const value=await(await item.getType('text/plain')).text();setText(value);await load(async()=>readPastedText(value),'Načítám vložený text…');return}
+          }
+        }catch{/* iOS may only provide text or a native paste menu. */}
+      }
+      if(navigator.clipboard?.readText){
+        const value=await navigator.clipboard.readText()
+        if(value.trim()){setText(value);await load(async()=>readPastedText(value),'Načítám vložený text…');return}
+      }
+    }catch{/* The browser controls clipboard access. */}
+    setError('Schránku se nepodařilo načíst přímo. Podrž prst v poli níže a vyber Vložit. Pokud Safari nepředá PDF jako soubor, vyber ho ze Souborů.')
+    if(pasteArea.current){pasteArea.current.closest('details')?.setAttribute('open','');pasteArea.current.focus()}
+  }
   function edit(index:number,patch:Partial<Row>){setRows(current=>current.map((row,i)=>i===index?{...row,...patch}:row))}
   return <div className="pdf-import">
-    <p>Vyber dodací list nebo seznam v PDF. Položky načteme do náhledu; uloží se jen označené řádky do seznamu <strong>{listName}</strong>.</p>
-    <p className="pdf-privacy">PDF zůstává v zařízení. Do seznamu se ukládají jen potvrzené názvy a množství.</p>
-    <label className="pdf-file">PDF soubor<input ref={fileInput} type="file" accept=".pdf,application/pdf" aria-label="Vybrat PDF" disabled={saving||reading} onChange={event=>void choose(event)}/></label>
-    {reading&&<p role="status">Načítám položky z PDF…</p>}
+    <p>Načti položky ze souboru, fotky nebo schránky. Uloží se pouze označené řádky do seznamu <strong>{listName}</strong>.</p>
+    <p className="pdf-privacy">PDF a fotky zůstávají v zařízení. Rozpoznávání textu probíhá v aplikaci; ukládají se jen potvrzené položky.</p>
+    <div className="import-sources">
+      <label className="secondary import-source">📄 Vybrat PDF<input type="file" accept=".pdf,application/pdf" aria-label="Vybrat PDF" disabled={saving||reading} onChange={choose}/></label>
+      <label className="secondary import-source">🖼️ Vybrat fotku<input type="file" accept="image/*" aria-label="Vybrat fotku" disabled={saving||reading} onChange={choose}/></label>
+      <label className="secondary import-source">📷 Vyfotit<input type="file" accept="image/*" capture="environment" aria-label="Vyfotit" disabled={saving||reading} onChange={choose}/></label>
+      <button type="button" className="secondary" disabled={saving||reading} onClick={()=>void clipboard()}>📋 Ze schránky</button>
+    </div>
+    <details className="import-text" open>
+      <summary>Vložit text nebo soubor ručně</summary>
+      <textarea ref={pasteArea} aria-label="Vložený text nebo soubor" placeholder="Podrž prst a vlož zkopírovaný seznam, PDF nebo obrázek." value={text} onChange={event=>setText(event.target.value)} onPaste={pasted} disabled={saving||reading} rows={4}/>
+      <button type="button" className="secondary" disabled={!text.trim()||saving||reading} onClick={()=>void load(async()=>readPastedText(text),'Načítám vložený text…')}>Rozpoznat text</button>
+    </details>
+    {reading&&<p role="status">{progress}</p>}
     {error&&<p className="pdf-warning" role="alert">{error}</p>}
     {warnings.map((warning,index)=><p className="pdf-warning" key={index}>{warning}</p>)}
     {rows.length>0&&<>
       <div className="pdf-preview-heading"><strong>{rows.length} rozpoznaných položek · {selected.length} vybráno</strong>
         <div className="inline"><button type="button" className="quiet" disabled={saving} onClick={()=>setRows(current=>current.map(row=>({...row,selected:true})))}>Vybrat vše</button><button type="button" className="quiet" disabled={saving} onClick={()=>setRows(current=>current.map(row=>({...row,selected:false})))}>Zrušit výběr</button></div>
       </div>
-      <ul className="pdf-preview" aria-label="Náhled položek PDF">{rows.map((row,index)=><li className="pdf-row" key={index}>
+      <ul className="pdf-preview" aria-label="Náhled položek importu">{rows.map((row,index)=><li className="pdf-row" key={index}>
         <input type="checkbox" aria-label={'Přidat '+row.name} checked={row.selected} disabled={saving} onChange={event=>edit(index,{selected:event.target.checked})}/>
         <div><input aria-label={'Položka '+(index+1)} value={row.name} maxLength={120} disabled={saving} onChange={event=>edit(index,{name:event.target.value})}/>
           <input aria-label={'Množství '+(index+1)} value={row.qty} maxLength={80} placeholder="Množství / poznámka" disabled={saving} onChange={event=>edit(index,{qty:event.target.value})}/>
@@ -51,6 +103,5 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
         {!online&&<small>Pro potvrzení importu se připoj k internetu.</small>}
       </div>
     </>}
-    {fileName&&!reading&&!rows.length&&<button type="button" className="secondary" disabled={saving} onClick={()=>{if(fileInput.current){fileInput.current.value='';fileInput.current.click()}}}>Zkusit jiné PDF</button>}
   </div>
 }

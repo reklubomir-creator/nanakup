@@ -133,3 +133,14 @@ dialog small{display:block;color:var(--muted);margin-top:14px}
 .pdf-duplicate{color:var(--muted);font-size:12px}
 .pdf-submit{display:grid;gap:4px}
 .pdf-submit button{width:100%}
+
+.import-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.import-sources button,.import-source{min-height:44px;font-size:14px;display:flex;align-items:center;justify-content:center;text-align:center;position:relative}
+.import-source input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer;padding:0}
+.import-source:focus-within{outline:2px solid var(--green)}
+.import-source:has(input:disabled){opacity:.5}
+.import-text{border:1px solid var(--line);border-radius:10px;padding:10px}
+.import-text summary{cursor:pointer}
+.import-text textarea{display:block;width:100%;font:inherit;font-size:16px;margin:9px 0;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;resize:vertical}
+
+.import-source{border-radius:10px;font-weight:650}
