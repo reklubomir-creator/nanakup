@@ -12,6 +12,7 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
   const [progress,setProgress]=useState('')
   const [text,setText]=useState('')
   const [photoUrl,setPhotoUrl]=useState('')
+  const [photoFile,setPhotoFile]=useState<Blob|null>(null)
   useEffect(()=>()=>{if(photoUrl)URL.revokeObjectURL(photoUrl)},[photoUrl])
   const generation=useRef(0)
   const pasteArea=useRef<HTMLTextAreaElement>(null)
@@ -32,8 +33,8 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
   }
   async function readFile(file:File){
     const kind=materialKind(file)
-    if(kind==='pdf'){setPhotoUrl('');return load(()=>readPdf(file),'Načítám položky z PDF…')}
-    if(kind==='image'){setPhotoUrl(URL.createObjectURL(file));setText('');return load(async report=>(await import('./photo-read')).readPhoto(file,report),'Načítám fotku…')}
+    if(kind==='pdf'){setPhotoUrl('');setPhotoFile(null);return load(()=>readPdf(file),'Načítám položky z PDF…')}
+    if(kind==='image'){setPhotoUrl(URL.createObjectURL(file));setPhotoFile(file);setText('');return load(async report=>(await import('./photo-read')).readPhoto(file,report),'Načítám fotku…')}
     setError('Vyber PDF nebo obrázek (JPG, PNG, apod.).')
   }
   function choose(event:ChangeEvent<HTMLInputElement>){
@@ -75,14 +76,14 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
   function edit(index:number,patch:Partial<Row>){setRows(current=>current.map((row,i)=>i===index?{...row,...patch}:row))}
   return <div className="pdf-import">
     <p>Načti položky ze souboru, fotky nebo schránky. Uloží se pouze označené řádky do seznamu <strong>{listName}</strong>.</p>
-    <p className="pdf-privacy">PDF a fotky zůstávají v zařízení. Rozpoznávání textu probíhá v aplikaci; ukládají se jen potvrzené položky.</p>
+    <p className="pdf-privacy">Při běžném importu PDF a fotky zůstávají v zařízení. AI je volitelná: snímek odešle na Cloudflare jen po stisknutí tlačítka. Ukládají se jen potvrzené položky.</p>
     <div className="import-sources">
       <label className="secondary import-source">📄 Vybrat PDF<input type="file" accept=".pdf,application/pdf" aria-label="Vybrat PDF" disabled={saving||reading} onChange={choose}/></label>
       <label className="secondary import-source">🖼️ Vybrat fotku<input type="file" accept="image/*" aria-label="Vybrat fotku" disabled={saving||reading} onChange={choose}/></label>
       <label className="secondary import-source">📷 Vyfotit<input type="file" accept="image/*" capture="environment" aria-label="Vyfotit" disabled={saving||reading} onChange={choose}/></label>
       <button type="button" className="secondary" disabled={saving||reading} onClick={()=>void clipboard()}>📋 Ze schránky</button>
     </div>
-    {photoUrl&&<details className="import-photo" open><summary>📷 Fotka ke kontrole</summary><img src={photoUrl} alt="Vybraná fotka nákupního seznamu"/></details>}
+    {photoUrl&&<details className="import-photo" open><summary>📷 Fotka ke kontrole</summary><img src={photoUrl} alt="Vybraná fotka nákupního seznamu"/><button type="button" className="secondary ai-ocr" disabled={saving||reading||!online||!photoFile} onClick={()=>{if(photoFile)void load(async report=>(await import('./photo-ai')).readAiPhoto(photoFile,report),'Připravuji AI rozpoznávání…')}}>✨ Rozpoznat pomocí AI</button><small>Cloudflare Free · fotka se odešle pouze po stisknutí.</small></details>}
     <details className="import-text" open>
       <summary>Vložit text nebo soubor ručně</summary>
       <p className="pdf-privacy">U ručně psaných seznamů může pomoci Živý text ve Fotkách na iPhonu: zkopíruj rozpoznaný text a vlož jej sem. Množství napiš napravo od názvu (např. Rohlíky 10).</p>
