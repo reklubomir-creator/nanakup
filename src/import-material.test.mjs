@@ -18,3 +18,6 @@ test('clipboard selection from receipt preserves purchased amount rather than si
  const result=readPastedText('Alnatura BIO Černý čaj 35g\n1× 51,21 Kč 51,21 Kč\nBílovická pekárna Královopolský chléb 1.1kg\n1× 59,90 Kč 59,90 Kč')
  assert.deepEqual(result.items,[{name:'Alnatura BIO Černý čaj 35g',qty:'1 ks'},{name:'Bílovická pekárna Královopolský chléb 1.1kg',qty:'1 ks'}])
 })
+test('ruční seznam oddělí počet od názvu',()=>{
+ assert.deepEqual(readPastedText('Rohlíky 10\nPivo 5\nSýr 1').items,[{name:'Rohlíky',qty:'10'},{name:'Pivo',qty:'5'},{name:'Sýr',qty:'1'}])
+})

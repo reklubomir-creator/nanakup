@@ -1,6 +1,6 @@
 /** Pure text-to-checklist parser. Never sends file contents to a server. */
 export type PdfItem = { name: string; qty: string }
-export type PdfImportResult = { items: PdfItem[]; format: 'receipt'|'list'; warnings: string[] }
+export type PdfImportResult = { items: PdfItem[]; format: 'receipt'|'list'; warnings: string[]; rawText?: string; manualReview?: boolean }
 export const PDF_MAX_ITEMS = 150
 export const PDF_MAX_BYTES = 20 * 1024 * 1024
 export const PDF_MAX_PAGES = 30

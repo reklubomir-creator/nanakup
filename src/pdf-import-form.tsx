@@ -1,4 +1,4 @@
-import {useRef,useState,type ChangeEvent,type ClipboardEvent} from 'react'
+import {useEffect,useRef,useState,type ChangeEvent,type ClipboardEvent} from 'react'
 import {normalize} from './catalog'
 import {readPdf} from './pdf-read'
 import {materialKind,readPastedText} from './import-material'
@@ -11,6 +11,8 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
   const [reading,setReading]=useState(false)
   const [progress,setProgress]=useState('')
   const [text,setText]=useState('')
+  const [photoUrl,setPhotoUrl]=useState('')
+  useEffect(()=>()=>{if(photoUrl)URL.revokeObjectURL(photoUrl)},[photoUrl])
   const generation=useRef(0)
   const pasteArea=useRef<HTMLTextAreaElement>(null)
   const duplicate=(name:string)=>existing.some(item=>normalize(item)===normalize(name))
@@ -21,7 +23,7 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
     try{
       const result=await task(value=>{if(id===generation.current)setProgress(value)})
       if(id!==generation.current)return
-      setRows(result.items.map(item=>({...item,selected:!duplicate(item.name)})));setWarnings(result.warnings)
+      setRows(result.items.map(item=>({...item,selected:!result.manualReview&&!duplicate(item.name)})));setWarnings(result.warnings);if(result.rawText!==undefined)setText(result.rawText)
     }catch(error){
       if(id===generation.current)setError(error instanceof Error?error.message:'Soubor se nepodařilo načíst.')
     }finally{
@@ -30,8 +32,8 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
   }
   async function readFile(file:File){
     const kind=materialKind(file)
-    if(kind==='pdf')return load(()=>readPdf(file),'Načítám položky z PDF…')
-    if(kind==='image')return load(async report=>(await import('./photo-read')).readPhoto(file,report),'Načítám fotku…')
+    if(kind==='pdf'){setPhotoUrl('');return load(()=>readPdf(file),'Načítám položky z PDF…')}
+    if(kind==='image'){setPhotoUrl(URL.createObjectURL(file));setText('');return load(async report=>(await import('./photo-read')).readPhoto(file,report),'Načítám fotku…')}
     setError('Vyber PDF nebo obrázek (JPG, PNG, apod.).')
   }
   function choose(event:ChangeEvent<HTMLInputElement>){
@@ -80,8 +82,10 @@ export function PdfImportForm({listName,existing,online,saving,save}:{listName:s
       <label className="secondary import-source">📷 Vyfotit<input type="file" accept="image/*" capture="environment" aria-label="Vyfotit" disabled={saving||reading} onChange={choose}/></label>
       <button type="button" className="secondary" disabled={saving||reading} onClick={()=>void clipboard()}>📋 Ze schránky</button>
     </div>
+    {photoUrl&&<details className="import-photo" open><summary>📷 Fotka ke kontrole</summary><img src={photoUrl} alt="Vybraná fotka nákupního seznamu"/></details>}
     <details className="import-text" open>
       <summary>Vložit text nebo soubor ručně</summary>
+      <p className="pdf-privacy">U ručně psaných seznamů může pomoci Živý text ve Fotkách na iPhonu: zkopíruj rozpoznaný text a vlož jej sem. Množství napiš napravo od názvu (např. Rohlíky 10).</p>
       <textarea ref={pasteArea} aria-label="Vložený text nebo soubor" placeholder="Podrž prst a vlož zkopírovaný seznam, PDF nebo obrázek." value={text} onChange={event=>setText(event.target.value)} onPaste={pasted} disabled={saving||reading} rows={4}/>
       <button type="button" className="secondary" disabled={!text.trim()||saving||reading} onClick={()=>void load(async()=>readPastedText(text),'Načítám vložený text…')}>Rozpoznat text</button>
     </details>

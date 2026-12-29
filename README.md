@@ -1,4 +1,4 @@
-# NaNákup 0.9.31
+# NaNákup 0.9.32
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -64,3 +64,6 @@ Doporučení již nevyžaduje naprosto shodný název: zohledňuje celá slova v
 
 ### 0.9.31 – kompaktní záhlaví seznamu
 Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import PDF, fotek, fotoaparátu a textu ze schránky; při nedostatku místa se skupina tlačítek přesune na další řádek.
+
+### 0.9.32 – import rukopisu
+- Lokální druhý pokus se zvýrazněním modrého a zeleného inkoustu, náhled fotky a upravitelný OCR text. Nejisté řádky nejsou automaticky zaškrtnuty; textový seznam umí množství bez jednotky.
