@@ -34,9 +34,11 @@ h1{font-size:clamp(27px,5.9vw,40px);font-weight:820;line-height:1.05;letter-spac
 .list-nav,.inline{display:flex;gap:8px;align-items:center}
 .list-nav{margin:16px 0 21px}
 .list-nav select{flex:1}
-.list-heading{display:flex;align-items:end;justify-content:space-between;gap:8px;margin-bottom:16px}
+.list-heading{display:flex;align-items:end;justify-content:space-between;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.list-heading>div:first-child{min-width:0;flex:1 1 115px}
 .list-heading p{font-size:14px;color:var(--muted);margin-top:8px}
-.heading-actions{display:flex;gap:1px;align-items:center}
+.heading-actions{display:flex;gap:4px;align-items:center;flex:none;margin-inline-start:auto}
+.heading-actions .secondary{white-space:nowrap}
 .sync{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-bottom:7px}
 .sync span{width:7px;height:7px;border-radius:50%;background:#ae8860}
 .entry{position:relative;margin-bottom:18px}
@@ -114,8 +116,6 @@ dialog small{display:block;color:var(--muted);margin-top:14px}
 .overview-order-row:last-child{border-bottom:0}
 .overview-order-buttons{display:flex;flex:none}
 
-.pdf-launch{display:flex;justify-content:flex-end;margin:-7px 0 15px}
-.pdf-launch button{font-size:14px;min-height:40px}
 .pdf-import{display:grid;gap:10px;font-size:15px;line-height:1.45}
 .pdf-import p{margin:0}
 .pdf-privacy{font-size:13px;color:var(--muted)}

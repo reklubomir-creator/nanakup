@@ -498,7 +498,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
   return <>
     <section className="list-heading">
       <div><div className="sync" data-status={!online ? "offline" : items.pending || items.cached ? "pending" : "ready"} aria-live="polite"><span/>{!online?'Offline':items.pending?'Synchronizuji…':items.cached?'Načítám změny…':'Synchronizováno'}</div><h1><ListTitle list={list}/></h1><p>{remainingText(listType,open.length)}</p></div>
-      <div className="heading-actions"><button className="secondary" onClick={()=>setPanel('share')}>Sdílet</button><button className="icon" aria-label="Možnosti seznamu" onClick={()=>{setListName(list.name);setPanel('options')}}>⋮</button></div>
+      <div className="heading-actions"><button className="secondary" onClick={()=>setPanel('share')}>Sdílet</button><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import</button><button className="icon" aria-label="Možnosti seznamu" onClick={()=>{setListName(list.name);setPanel('options')}}>⋮</button></div>
     </section>
     <div className="entry">
       <form className="add" onSubmit={add}>
@@ -508,7 +508,6 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       </form>
       {suggestions.length>0 && <div className="suggestions" aria-label="Návrhy z historie">{suggestions.map(entry=><button key={entry.id} onPointerDown={event=>event.preventDefault()} onClick={()=>{setDraft(entry.name);setQty(entry.qty);setSuggest(false);qtyInput.current?.focus()}}>{entry.name}<span>{entry.qty}</span></button>)}</div>}
     </div>
-    <div className="pdf-launch"><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import PDF / fotky</button></div>
     <div className="activity-status" role="status" aria-atomic="true">{activity.count > 0 && newItemsMessage(activity.count)}</div>
     {activity.count > 0 && <div className="activity-banner">
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>

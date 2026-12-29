@@ -1,4 +1,4 @@
-# NaNákup 0.9.30
+# NaNákup 0.9.31
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -61,3 +61,6 @@ Při kopírování z PDF na iOS mohou být údaje o několika vážených balen�
 
 ### 0.9.30 – hledání slov uvnitř názvů
 Doporučení již nevyžaduje naprosto shodný název: zohledňuje celá slova v názvu zboží i názvu nabídky bez diakritiky a velikosti balení. U mléka a másla odmítá významově odlišné varianty a respektuje uvedené vlastnosti (např. bez laktózy, polotučné nebo trvanlivé). Doplňková ověřená nabídka mléka z letáku Albert je dostupná do skončení ověřené platnosti.
+
+### 0.9.31 – kompaktní záhlaví seznamu
+Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import PDF, fotek, fotoaparátu a textu ze schránky; při nedostatku místa se skupina tlačítek přesune na další řádek.
