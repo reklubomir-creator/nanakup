@@ -52,14 +52,40 @@ const aliases:Record<string,string[]> = {
   'cocka':['cocka'],
   'dzus':['dzus','ovocny dzus','dzusy','100% dzus','dzus 100%']
 }
+/** Match whole Czech words within names. Strip weights/volume, retain meaningful
+ * qualifiers (e.g. milk fat, lactose or butter type) to avoid unlike substitutes. */
+function matchText(value:string):string {
+  const milk=/\bml[eé]k[oay]\b/i.test(value)
+  const fat=milk?value.replace(/1[.,]5\s*%/g,' polotucne ').replace(/3[.,]5\s*%/g,' plnotucne ').replace(/0[.,]5\s*%/g,' nizkotucne '):value
+  return norm(fat).replace(/\b\d+(?:\s+\d+)?\s*(?:kg|g|ml|l|ks)\b/g,' ').replace(/\b(mleka|mleku)\b/g,'mleko').replace(/\s+/g,' ').trim()
+}
+const words=(value:string)=>value.split(' ').filter(Boolean)
+function allWords(needle:string,haystack:string):boolean{
+  const tokens=words(needle), pool=new Set(words(haystack))
+  return tokens.length>0&&tokens.every(token=>pool.has(token))
+}
+const butterSpecial=/\b(?:arasidov\w*|mandlov\w*|orechov\w*|liskooriskov\w*|kesu|pistaciov\w*|kokosov\w*|kakaov\w*|bambuck\w*)\b/
+const milkSpecial=/\b(?:kondenzovan\w*|susen\w*|kokosov\w*|sojov\w*|mandlov\w*|ovesn\w*|ryzov\w*|rostlinn\w*|ochucen\w*|cokoladov\w*|kakaov\w*)\b/
+const constraints=[/\b(?:bezlaktozov\w*|bez laktozy)\b/,/\b(?:bezlepkov\w*|bez lepku)\b/,/\b(?:bez cukru|zero|neslazen\w*)\b/,/\b(?:trvanliv\w*|uht)\b/,/\b(?:cerstv\w*)\b/,/\bpolotucn\w*\b/,/\bplnotucn\w*\b/,/\bnizkotucn\w*\b/,/\bodtucnen\w*\b/]
+function compatible(key:string,offer:string):boolean {
+  // Plain dairy milk/butter is not condensed milk or nut butter.
+  for(const [family,special] of [['maslo',butterSpecial],['mleko',milkSpecial]] as const){
+    if(allWords(family,key)&&allWords(family,offer)&&special.test(key)!==special.test(offer))return false
+  }
+  // An explicitly requested feature must be present in the advertised product.
+  if(constraints.some(feature=>feature.test(key)&&!feature.test(offer)))return false
+  return true
+}
 export function matchesDeal(name:string,deal:Deal):boolean {
-  // Remove trailing quantities only: "máslo arašídové" must not match dairy butter.
-  const key=norm(name).replace(/\s+\d+(?:\s+\d+)?\s*(?:kg|g|ml|l|ks)$/,'').trim()
-  if(!key)return false
-  const product=norm(deal.product),offer=norm(deal.offer)
+  const key=matchText(name), product=matchText(deal.product), offer=matchText(deal.offer)
+  if(!key||!compatible(key,offer+' '+product))return false
   if(key===product||key===offer||(aliases[product]||[]).includes(key))return true
-  const tokens=key.split(' ')
-  return tokens.length>1&&tokens.every(token=>offer.split(' ').includes(token))
+  // A generic item name (e.g. mleko) is a whole word of the longer flyer title.
+  if(allWords(key,offer)||allWords(key,product))return true
+  // When the list's name has brand/package text, a complete product phrase in it
+  // is a potential alternative. Do not match isolated fragments or a different type.
+  if(words(offer).length>=2&&allWords(offer,key))return true
+  return false
 }
 export function recommendations(name:string,offers:Deal[]):Deal[] {
   return offers.filter(d=>matchesDeal(name,d)).sort((a,b)=>a.unit===b.unit?a.unitPriceCzk-b.unitPriceCzk:a.unit.localeCompare(b.unit))
@@ -96,6 +122,8 @@ export function flyerStatus(validity:string,today=pragueToday()):'active'|'upcom
 /** Individually checked public flyer prices for the current period. Not a catalogue
  * copy and never extended past the verification date/printed validity. */
 const individuallyVerified:Deal[]=[
+  {retailer:'Albert',product:'Mléko',offer:'Albert Trvanlivé mléko 3,5%',packageSize:'1 l',priceCzk:16.9,unitPriceCzk:16.9,unit:'l',validFrom:'2026-12-27',validTo:'2027-01-03',sourceUrl:'https://letakovalupa.cz/albert/letak-pro-hypermarkety-27-12-2026/strana-27#offer-albert-trvanlive-mleko-3-5',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Hypermarket; ověř prodejnu'},
+  {retailer:'Albert',product:'Mléko',offer:'Madeta Jihočeské čerstvé mléko 1,5%',packageSize:'1 l',priceCzk:24.9,unitPriceCzk:24.9,unit:'l',validFrom:'2026-12-27',validTo:'2027-01-03',sourceUrl:'https://letakovalupa.cz/albert/letak-pro-hypermarkety-27-12-2026/strana-27',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Hypermarket; ověř prodejnu'},
   {retailer:'Qanto',product:'Džus',offer:'Relax 100% jablko',packageSize:'1 l',priceCzk:28.19,unitPriceCzk:28.19,unit:'l',validFrom:'2026-12-16',validTo:'2026-12-31',sourceUrl:'https://letakovalupa.cz/qanto/letak-qanto-16-12-2026/strana-5',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Leták Qanto+; ověř prodejnu'},
   {retailer:'Albert',product:'Džus',offer:'Pfanner Džus 100% jablko',packageSize:'2 l',priceCzk:69.9,unitPriceCzk:34.95,unit:'l',validFrom:'2026-12-27',validTo:'2027-01-03',sourceUrl:'https://letakovalupa.cz/albert/letak-pro-hypermarkety-27-12-2026/strana-30',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Hypermarket; ověř prodejnu'}
 ]

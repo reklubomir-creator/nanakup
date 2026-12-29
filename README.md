@@ -1,4 +1,4 @@
-# NaNákup 0.9.29
+# NaNákup 0.9.30
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -58,3 +58,6 @@ Položky bez ověřené aktuální nabídky nemají žádný další řádek, ik
 
 ### 0.9.29 – více vážených balení na stejném řádku
 Při kopírování z PDF na iOS mohou být údaje o několika vážených baleních spojeny do jednoho řádku a celkové ceny na samostatný řádek. Import nyní rozpoznává každé množství, sčítá ho a další produkt již nelepí k názvu předchozího. Nečitelné cenové řádky se neimportují jako názvy, případné neznámé množství je označeno k ruční kontrole.
+
+### 0.9.30 – hledání slov uvnitř názvů
+Doporučení již nevyžaduje naprosto shodný název: zohledňuje celá slova v názvu zboží i názvu nabídky bez diakritiky a velikosti balení. U mléka a másla odmítá významově odlišné varianty a respektuje uvedené vlastnosti (např. bez laktózy, polotučné nebo trvanlivé). Doplňková ověřená nabídka mléka z letáku Albert je dostupná do skončení ověřené platnosti.

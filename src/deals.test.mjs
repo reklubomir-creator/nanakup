@@ -53,3 +53,29 @@ test('inline recommendations are absent if no verified match or disabled',async(
  assert.equal(inlineRecommendation('Máslo',[deal],false),undefined)
  assert.equal(inlineRecommendation('Máslo',[deal],true),deal)
 })
+test('generic whole-word names match inside long advertised titles, but not unrelated substrings',()=>{
+ const milk={...deal,product:'Potraviny',offer:'Albert Trvanlivé mléko 3,5%',packageSize:'1 l'}
+ assert.equal(matchesDeal('Mléko',milk),true)
+ assert.equal(matchesDeal('Mléko 1l',milk),true)
+ assert.equal(matchesDeal('Mléko trvanlivé',milk),true)
+ assert.equal(matchesDeal('Mléko polotučné',milk),false)
+ assert.equal(matchesDeal('Mléko bez laktózy',milk),false)
+ assert.equal(matchesDeal('Mléko',{...milk,offer:'Kondenzované mléko'}),false)
+ assert.equal(matchesDeal('Mléko',{...milk,offer:'Kokosové mléko'}),false)
+ assert.equal(matchesDeal('Máslo',{...deal,offer:'Arašídové máslo'}),false)
+ assert.equal(matchesDeal('Máslo',{...deal,product:'Ovoce',offer:'Máslová dýně'}),false)
+ assert.equal(matchesDeal('Bílý jogurt',{...deal,product:'Jogurt',offer:'Milko řecký jogurt bílý'}),true)
+})
+test('actual Albert leaflet example matches mléko and selects the 16.90 Kč pack',async()=>{
+ const {supplementalDeals}=await import('./deals.ts')
+ const offers=supplementalDeals(['albert'],today)
+ assert.equal(recommendations('Mléko',offers)[0].priceCzk,16.9)
+ assert.equal(recommendations('Mléko polotučné',offers)[0].priceCzk,24.9)
+ assert.equal(recommendations('Mléko trvanlivé polotučné',offers).length,0)
+})
+test('a specific flavor is not recommended as a different generic product variant',()=>{
+ const juice={...deal,product:'Džus',offer:'Pfanner Džus 100% jablko',packageSize:'2 l'}
+ assert.equal(matchesDeal('Džus jahodový',juice),false)
+ assert.equal(matchesDeal('Džus',juice),true)
+ assert.equal(matchesDeal('Pfanner Džus 100% jablko 2l',juice),true)
+})
