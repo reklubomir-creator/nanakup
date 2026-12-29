@@ -113,3 +113,23 @@ dialog small{display:block;color:var(--muted);margin-top:14px}
 .overview-order-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:5px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 12%,var(--paper))}
 .overview-order-row:last-child{border-bottom:0}
 .overview-order-buttons{display:flex;flex:none}
+
+.pdf-launch{display:flex;justify-content:flex-end;margin:-7px 0 15px}
+.pdf-launch button{font-size:14px;min-height:40px}
+.pdf-import{display:grid;gap:10px;font-size:15px;line-height:1.45}
+.pdf-import p{margin:0}
+.pdf-privacy{font-size:13px;color:var(--muted)}
+.pdf-file{border:1px dashed var(--line);border-radius:12px;padding:10px}
+.pdf-file input{padding:8px;max-width:100%}
+.pdf-warning{background:var(--lavender);border-radius:8px;padding:8px;font-size:14px}
+.pdf-preview-heading{display:grid;gap:4px}
+.pdf-preview-heading .inline{flex-wrap:wrap}
+.pdf-preview{border-block:1px solid var(--line);max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.pdf-row{display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pdf-row:last-child{border-bottom:0}
+.pdf-row>input{width:21px;min-height:22px;flex:none;margin-top:12px;accent-color:var(--green)}
+.pdf-row>div{min-width:0;flex:1;display:grid;gap:5px}
+.pdf-row>div input{min-height:38px;font-size:16px}
+.pdf-duplicate{color:var(--muted);font-size:12px}
+.pdf-submit{display:grid;gap:4px}
+.pdf-submit button{width:100%}

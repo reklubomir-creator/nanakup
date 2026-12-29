@@ -37,3 +37,6 @@ U potvrzených položek je tlačítko „Vrátit vše“. Po potvrzení pouze od
 ## 0.9.22 – hromadné odkliknutí
 
 Nad nehotovými položkami je tlačítko „Odkliknout vše“. Po potvrzení označí všechny nehotové položky aktuálního seznamu jako hotové. Tlačítko „Vrátit vše“ zůstává u potvrzených položek. Obě akce mění jen stav odškrtnutí, platí pro každý typ seznamu i pro sdílené seznamy.
+
+### 0.9.23 – import PDF
+Ve vybraném seznamu je tlačítko **Import z PDF**. Soubor s textem zpracuje PDF.js přímo v prohlížeči; dodací listy Rohlíku rozpoznává včetně počtů kusů a součtů vážených balení. Obecné textové seznamy se zobrazí jako návrh k úpravě. Uložení přidá pouze vybrané položky, stávající položky nemění. Obrázkové skeny bez textové vrstvy se zatím nenačítají. Limit 20 MB, 30 stran, 150 položek na import.

@@ -1,7 +1,7 @@
 name: Check NaNákup list types
 on:
   push:
-    branches: [list-types-and-counts, bulk-reopen, bulk-check]
+    branches: [list-types-and-counts, bulk-reopen, bulk-check, pdf-import]
   pull_request:
     branches: [main]
 permissions:
@@ -16,5 +16,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test src/list-types.test.mjs functions/push-routing.test.js
+      - run: node --test src/list-types.test.mjs src/pdf-import.test.mjs functions/push-routing.test.js
       - run: npm run build

@@ -1,6 +1,6 @@
 {
   "name": "nanakup",
-  "version": "0.9.22",
+  "version": "0.9.23",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -14,6 +14,7 @@
   "type": "module",
   "dependencies": {
     "firebase": "^13.4.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "workbox-core": "^7.4.1",

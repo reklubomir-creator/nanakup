@@ -1,0 +1,14 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {parsePdfLines,textPiecesToLines,PDF_MAX_ITEMS} from './pdf-import.ts'
+test('dodací list: pouze položky, zalomený název a více vážených balení',()=>{
+ const r=parsePdfLines(['DODACÍ LIST','Objednávka #000','Doručené položky','Čaj 35g','1× 51,21 Kč 51,21 Kč','Rajčata krájená','400g','4× 17,91 Kč 71,64 Kč','Klobása','0.610 kg × 87,96 Kč/kg 53,66 Kč','0.394 kg × 87,96 Kč/kg 34,66 Kč','0.444 kg × 87,96 Kč/kg 39,05 Kč','Doprava a platba','Zákazník: test','Doprava 0,00 Kč'])
+ assert.equal(r.format,'receipt')
+ assert.deepEqual(r.items,[{name:'Čaj 35g',qty:'1 ks'},{name:'Rajčata krájená 400g',qty:'4 ks'},{name:'Klobása',qty:'3 balení, 1,448 kg'}])
+})
+test('obecný textový seznam: odrážky, množství a text, bez titulu',()=>{
+ assert.deepEqual(parsePdfLines(['Nákupní seznam','☐ Mléko · 2 l','- 3× Jablko','Olej 1 l','Chleba','Doprava 0 Kč']).items,[{name:'Mléko',qty:'2 l'},{name:'Jablko',qty:'3'},{name:'Olej',qty:'1 l'},{name:'Chleba',qty:''}])
+})
+test('neznámý dodací list nepřidává kontaktní a platební informace',()=>assert.deepEqual(parsePdfLines(['Doručené položky','text','Doprava a platba','Zákazník: test']).items,[]))
+test('limity a varování',()=>{const r=parsePdfLines(Array.from({length:PDF_MAX_ITEMS+1},(_,i)=>'Položka '+i));assert.equal(r.items.length,PDF_MAX_ITEMS);assert(r.warnings.some(w=>w.includes('150')))})
+test('textové bloky zachovají řádky PDF',()=>assert.deepEqual(textPiecesToLines([{str:'Položka',hasEOL:false,transform:[0,0,0,0,10,90]},{str:' ',hasEOL:false,transform:[0,0,0,0,20,90]},{str:'je',hasEOL:true,transform:[0,0,0,0,30,90]},{str:'2×',hasEOL:true,transform:[0,0,0,0,10,80]}]),['Položka je','2×']))

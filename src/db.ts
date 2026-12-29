@@ -75,6 +75,21 @@ export function saveItem(list: string, item: Omit<Item,'id'>, existing?: string,
   batch.set(doc(historyRef(list),historyId),existing ? history : {...history,count:increment(1)},{merge:true})
   return commitListChange(list, batch)
 }
+// A confirmed PDF import is one atomic write. Existing items never change.
+export async function addImportedItems(list:string,items:readonly Omit<Item,'id'>[]) {
+  if (!items.length || items.length>150) throw new Error('Najednou lze přidat 1–150 položek.')
+  const batch=writeBatch(db)
+  const history=new Map<string,{name:string;qty:string;category:string;count:number}>()
+  for (const item of items) {
+    if(item.done || !item.name.trim() || item.name.length>120 || item.qty.length>80 ||
+       item.author!==auth.currentUser?.uid) throw new Error('Neplatná položka importu.')
+    batch.set(doc(itemsRef(list)),item)
+    const key=encodeURIComponent(normalize(item.name))
+    history.set(key,{name:item.name,qty:item.qty,category:item.category,count:(history.get(key)?.count||0)+1})
+  }
+  for(const [key,h] of history)batch.set(doc(historyRef(list),key),{...h,count:increment(h.count)},{merge:true})
+  await commitListChange(list,batch)
+}
 export async function clearItems(list: string, items: Item[]) {
   for (let i=0;i<items.length;i+=400) {
     const batch = writeBatch(db)
