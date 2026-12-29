@@ -1,14 +1,12 @@
 /* Inline recommendations belong under the item, not in a separate list panel. */
 .item-main{flex:1;min-width:0}
 .item-main .check-row{width:100%}
-.item-main:has(.item-deal){padding-bottom:6px}
-.item-deal-wrap{margin:0 3px 4px 36px;display:grid;gap:3px;min-width:0}
+.item-main:has(.item-deal){padding-bottom:3px}
 .item-deal{display:block;color:var(--ink);font-size:13px;font-weight:550;line-height:1.35;text-decoration:none;overflow-wrap:anywhere;min-height:28px;padding:4px 0}
-.item-deal:focus-visible,.item-deal-more:focus-visible{outline:2px solid #9176ce;outline-offset:3px;border-radius:4px}
-.item-deal-price{background:var(--lavender);padding:7px 9px;border-radius:7px}
+.item-deal:focus-visible{outline:2px solid #9176ce;outline-offset:3px;border-radius:4px}
+.item-deal-price{margin:0 3px 3px 36px;padding:2px 0;min-height:0;color:var(--ink)}
 .item-deal-price small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:3px}
-.item-deal-search{margin:0 3px 4px 36px;text-decoration:underline;text-underline-offset:2px;color:var(--muted)}
-.item-deal-more{font-size:12px;color:var(--muted);text-underline-offset:2px;min-height:25px;align-content:center}
+.edit-deal-search{display:block;color:var(--ink);background:var(--lavender);border-radius:10px;padding:11px 13px;font-weight:650;text-align:center;text-decoration:none;margin:8px 0}
 .deal-settings{border-top:1px solid var(--line);padding-top:10px}
 .deal-settings .deal-toggle,.deal-settings .deal-stores label{display:flex;align-items:center;gap:7px;min-height:36px;font-size:14px}
 .deal-toggle input,.deal-stores input{width:18px;min-height:18px;accent-color:var(--green)}

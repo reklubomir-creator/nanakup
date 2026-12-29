@@ -12,7 +12,7 @@ import { pushConfigured } from './push-config'
 import {version} from '../package.json'
 import {PdfImportForm} from './pdf-import-form'
 import {DealSettings,DealRecommendation,useDealPreferences,useDealOffers} from './deals-panel'
-import type {DealPrefs} from './deals'
+import {searchDealsUrl,type DealPrefs} from './deals'
 import type {PdfItem} from './pdf-import'
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
@@ -522,6 +522,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
     })}
     {done.length>0 && <section className="category bought"><div className="bought-title"><h2><span aria-hidden="true">✓</span>{labels.done} <small>{done.length}</small></h2><div className="bought-actions"><button className="secondary reopen-all" onClick={()=>setConfirmation({title:'Vrátit všechny potvrzené položky mezi nehotové?',bulk:'reopen'})}>↶ Vrátit vše</button><button className="quiet" onClick={()=>setConfirmation({title:labels.clear,run:()=>clearItems(list.id,done)})}>Vymazat</button></div></div><ul>{done.map(item=>row(item))}</ul></section>}
     {edit && <Dialog title="Upravit položku" close={()=>setEdit(null)}>
+      {shopping&&<a className="edit-deal-search" href={searchDealsUrl(edit.name)} target="_blank" rel="noopener noreferrer">🏷️ Vyhledat akce na Kupi.cz</a>}
       <form onSubmit={event=>{event.preventDefault();if(edit.name.trim()){action(saveItem(list.id,{...edit,name:edit.name.trim(),qty:edit.qty.trim()},edit.id));setEdit(null)}}}>
         <label>Název<input value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})} maxLength={120} required/></label>
         <label>{labels.quantity}<input value={edit.qty} onChange={event=>setEdit({...edit,qty:event.target.value})} maxLength={80}/></label>

@@ -64,6 +64,10 @@ export function matchesDeal(name:string,deal:Deal):boolean {
 export function recommendations(name:string,offers:Deal[]):Deal[] {
   return offers.filter(d=>matchesDeal(name,d)).sort((a,b)=>a.unit===b.unit?a.unitPriceCzk-b.unitPriceCzk:a.unit.localeCompare(b.unit))
 }
+/** The list only reserves space when there is a real matching offer. */
+export function inlineRecommendation(name:string,offers:Deal[],enabled:boolean):Deal|undefined {
+  return enabled?recommendations(name,offers)[0]:undefined
+}
 export function searchDealsUrl(name:string) {const u=new URL('https://www.kupi.cz/hledej');u.searchParams.set('f',name);return u.toString()}
 export function flyerUrl(id:RetailerId){return 'https://letakovalupa.cz/'+id}
 export const money=(price:number)=>new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK'}).format(price)

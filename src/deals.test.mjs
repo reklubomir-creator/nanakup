@@ -47,3 +47,9 @@ test('individual juice recommendation, explicit retailer/store filter and expiry
  assert.equal(recommendations('Džus',supplementalDeals(['albert'],today))[0].retailer,'Albert')
  assert.deepEqual(supplementalDeals(['qanto','albert'],'2027-01-04'),[])
 })
+test('inline recommendations are absent if no verified match or disabled',async()=>{
+ const {inlineRecommendation}=await import('./deals.ts')
+ assert.equal(inlineRecommendation('Cibule žlutá',[deal],true),undefined)
+ assert.equal(inlineRecommendation('Máslo',[deal],false),undefined)
+ assert.equal(inlineRecommendation('Máslo',[deal],true),deal)
+})

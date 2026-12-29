@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react'
-import {activeDeals,dateLabel,loadDealPrefs,money,pragueToday,recommendations,retailers,saveDealPrefs,searchDealsUrl,supplementalDeals,type Deal,type DealData,type DealPrefs,type RetailerId} from './deals'
+import {activeDeals,dateLabel,loadDealPrefs,money,pragueToday,inlineRecommendation,retailers,saveDealPrefs,supplementalDeals,type Deal,type DealData,type DealPrefs,type RetailerId} from './deals'
 import './deals.css'
 
 export function useDealPreferences(uid:string){
@@ -30,16 +30,12 @@ export function useDealOffers(prefs:DealPrefs,shopping:boolean,online:boolean){
 
 /** A link deliberately sits outside the checkbox button: touching a recommendation never checks off the item. */
 export function DealRecommendation({name,offers,enabled}:{name:string;offers:Deal[];enabled:boolean}){
-  if(!enabled)return null
-  const best=recommendations(name,offers)[0]
-  if(!best)return <a className="item-deal item-deal-search" href={searchDealsUrl(name)} target="_blank" rel="noopener noreferrer" aria-label={'Vyhledat akce: '+name}>🏷️ Najít akci na Kupi.cz</a>
-  return <div className="item-deal-wrap">
-    <a className="item-deal item-deal-price" href={best.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={name+': '+best.retailer+', '+money(best.priceCzk)+' / '+best.packageSize+', ověřit v letáku'}>
+  const best=inlineRecommendation(name,offers,enabled)
+  if(!best)return null
+  return <a className="item-deal item-deal-price" href={best.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={name+': '+best.retailer+', '+money(best.priceCzk)+' / '+best.packageSize+', ověřit v letáku'}>
       <span>🏷️ <b>{best.retailer} · {money(best.priceCzk)}</b> / {best.packageSize}</span>
       <small>{best.offer} · {money(best.unitPriceCzk)}/{best.unit} · do {dateLabel(best.validTo)}{best.loyaltyRequired?' · s kartou':''}{best.condition?' · '+best.condition:''} · letakovalupa</small>
     </a>
-    <a className="item-deal-more" href={searchDealsUrl(name)} target="_blank" rel="noopener noreferrer" aria-label={'Další akce: '+name}>Další ceny</a>
-  </div>
 }
 export function DealSettings({prefs,update}:{prefs:DealPrefs;update:(value:DealPrefs)=>void}){
   function toggle(id:RetailerId){update({...prefs,stores:prefs.stores.includes(id)?prefs.stores.filter(x=>x!==id):[...prefs.stores,id]})}
