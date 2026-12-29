@@ -1,4 +1,4 @@
-# NaNákup 0.9.26
+# NaNákup 0.9.27
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -49,3 +49,6 @@ Nákupní seznamy ukazují shody neodškrtnutých položek s aktuálními akčn�
 
 ### 0.9.26 – oprava kopie účtenky
 Při vložení zkopírovaných položek bez nadpisu rozpoznáme opakované řádky s množstvím a cenou jako účtenku. Ceny a souhrny se neimportují; velikost balení zůstane součástí názvu a skutečný počet nebo hmotnost se zobrazí jako množství. Řádky se zkontrolují před uložením. Stejná logika funguje při čtení PDF, fotky a textu ze schránky.
+
+### 0.9.27 – akční doporučení přímo u položky
+Samostatný blok Akce a letáky je odstraněn. U každé neodškrtnuté nákupní položky se zobrazí ověřená akční cena vybraného obchodu, balení, jednotková cena a platnost; odkaz vede přímo na zdroj. Bez ověřené ceny je dostupné vyhledání akcí k dané položce na Kupi.cz. Týká se pouze nákupních seznamů. Nastavení oblíbených obchodů a vypnutí funkce je v hlavním Nastavení, seznam se při automatickém vyhledávání nikam neodesílá. Odkaz na cenu neodškrtne položku.

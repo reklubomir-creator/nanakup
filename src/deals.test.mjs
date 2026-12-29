@@ -39,3 +39,11 @@ test('RSS editions distinguish current from upcoming or expired across new year'
  assert.equal(flyerStatus('53. týden',today),'unknown')
  assert.equal(flyerDates('31.–31. 2. 2027'),null)
 })
+test('individual juice recommendation, explicit retailer/store filter and expiry',async()=>{
+ const {supplementalDeals}=await import('./deals.ts')
+ const offers=supplementalDeals(['qanto','albert'],today)
+ assert.equal(recommendations('Džus',offers)[0].retailer,'Qanto')
+ assert.equal(recommendations('Džus',offers)[0].priceCzk,28.19)
+ assert.equal(recommendations('Džus',supplementalDeals(['albert'],today))[0].retailer,'Albert')
+ assert.deepEqual(supplementalDeals(['qanto','albert'],'2027-01-04'),[])
+})

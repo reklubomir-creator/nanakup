@@ -11,7 +11,8 @@ import { registerPush, unregisterPush, storedDevice, changePushPreference, type 
 import { pushConfigured } from './push-config'
 import {version} from '../package.json'
 import {PdfImportForm} from './pdf-import-form'
-import {DealsPanel} from './deals-panel'
+import {DealSettings,DealRecommendation,useDealPreferences,useDealOffers} from './deals-panel'
+import type {DealPrefs} from './deals'
 import type {PdfItem} from './pdf-import'
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
@@ -160,6 +161,7 @@ function OverviewRow({list,remaining,open,revealed,reveal,remove}:{list:List;rem
 
 type WorkspaceProps = {user:User;online:boolean;code:string;setCode:(code:string)=>void;fail:(error:unknown)=>void;notify:(text:string)=>void;settings:boolean;setSettings:(open:boolean)=>void;theme:string;setTheme:(theme:string)=>void}
 function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,theme,setTheme}:WorkspaceProps) {
+  const {prefs:dealPrefs,update:changeDealPrefs}=useDealPreferences(user.uid)
   const {rows,key,cached:listsCached} = useDocuments<List>(()=>listsQuery(user.uid),user.uid,fail)
   // Count all unchecked items across active lists, independently of the current view.
   const activeIds = rows.filter(list => !list.archived).map(list => list.id).sort()
@@ -322,7 +324,7 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
           {lists.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>
       </nav>
-      <ShoppingList key={list.id} list={list} sharedLists={lists} user={user} online={online} fail={fail} notify={notify} pushDevice={pushDevice} setPushDevice={setPushDevice} reportCount={reportCount}/>
+      <ShoppingList key={list.id} list={list} sharedLists={lists} user={user} online={online} fail={fail} notify={notify} pushDevice={pushDevice} setPushDevice={setPushDevice} reportCount={reportCount} dealPrefs={dealPrefs}/>
     </> : <section className="overview">
       <div className="overview-heading">
         <h1>Moje seznamy</h1>
@@ -373,17 +375,19 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
         </button>
         {!pushConfigured && <small>Oznámení zatím nejsou nakonfigurována.</small>}
       </section>
+      <DealSettings prefs={dealPrefs} update={changeDealPrefs}/>
       <button className="secondary" onClick={()=>{void (pushDevice ? unregisterPush(user.uid,pushDevice).then(()=>setPushDevice(null)) : Promise.resolve()).then(()=>signOut(auth)).catch(fail);setSettings(false)}}>Odhlásit se</button>
       <small>NaNákup {version}</small>
     </Dialog>}
   </main>
 }
 
-type ShoppingProps = {reportCount:(id:string,count:number)=>void;list:List;sharedLists:List[];user:User;online:boolean;fail:(error:unknown)=>void;notify:(text:string)=>void;pushDevice:PushDevice|null;setPushDevice:(device:PushDevice|null)=>void}
-function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPushDevice,reportCount}:ShoppingProps) {
+type ShoppingProps = {dealPrefs:DealPrefs;reportCount:(id:string,count:number)=>void;list:List;sharedLists:List[];user:User;online:boolean;fail:(error:unknown)=>void;notify:(text:string)=>void;pushDevice:PushDevice|null;setPushDevice:(device:PushDevice|null)=>void}
+function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPushDevice,reportCount,dealPrefs}:ShoppingProps) {
   const listType=effectiveListType(list)
   const labels=listTypeLabels[listType]
   const shopping=listType==='shopping'
+  const offers=useDealOffers(dealPrefs,shopping,online)
   const listCategories = withAddedCategories(list.categories)
   const items = useDocuments<Item>(()=>itemsRef(list.id),list.id,fail)
   useEffect(()=>{
@@ -463,9 +467,11 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
   function row(item:Item,index?:number) {
     const isNew = !item.done && activity.badges.has(item.id)
     return <li className={item.done?'done item':'item'} key={item.id}>
-      <button className="check-row" role="checkbox" aria-checked={item.done} aria-label={[item.name,item.qty,isNew ? 'Nové' : ''].filter(Boolean).join(' · ')} onClick={()=>{action(patchItem(list.id,item.id,{done:!item.done}));navigator.vibrate?.(12)}}>
+      <div className="item-main"><button className="check-row" role="checkbox" aria-checked={item.done} aria-label={[item.name,item.qty,isNew ? 'Nové' : ''].filter(Boolean).join(' · ')} onClick={()=>{action(patchItem(list.id,item.id,{done:!item.done}));navigator.vibrate?.(12)}}>
         <span className="checkbox" aria-hidden="true">{item.done?'✓':''}</span><span className="item-label"><span className="item-name">{item.name}</span>{item.qty && <span className="qty">{item.qty}</span>}{isNew && <span className="new-badge">Nové</span>}</span>
       </button>
+      {shopping&&!item.done&&<DealRecommendation name={item.name} offers={offers} enabled={dealPrefs.enabled&&dealPrefs.stores.length>0}/>}
+      </div>
       {index!==undefined && <button className="icon move" disabled={index===0} aria-label={`Posunout ${item.name} nahoru`} onClick={()=>action(moveItem(list.id,item,open[index-1]))}>↑</button>}
       <button className="icon item-options" aria-label={`Upravit ${item.name}`} onClick={()=>setEdit(item)}>⋮</button>
     </li>
@@ -503,12 +509,6 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       {suggestions.length>0 && <div className="suggestions" aria-label="Návrhy z historie">{suggestions.map(entry=><button key={entry.id} onPointerDown={event=>event.preventDefault()} onClick={()=>{setDraft(entry.name);setQty(entry.qty);setSuggest(false);qtyInput.current?.focus()}}>{entry.name}<span>{entry.qty}</span></button>)}</div>}
     </div>
     <div className="pdf-launch"><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import PDF / fotky</button></div>
-    {shopping && <DealsPanel uid={user.uid} items={items.rows} online={online} addOffer={(name,qty)=>{
-      const known=historyItems.find(entry=>normalize(entry.name)===normalize(name))
-      const item={name:name.slice(0,120),qty:qty.slice(0,80),category:known?.category||guessCategory(name),done:false,rank:Math.max(Date.now(),(open.at(-1)?.rank??0)+1),author:user.uid}
-      const match=open.find(entry=>normalize(entry.name)===normalize(name))
-      if(match)setDuplicate({item,match});else finishAdd(item)
-    }}/>}
     <div className="activity-status" role="status" aria-atomic="true">{activity.count > 0 && newItemsMessage(activity.count)}</div>
     {activity.count > 0 && <div className="activity-banner">
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>

@@ -6,7 +6,7 @@ export const retailers = [
   {id:'cba',name:'CBA'}, {id:'jip',name:'JIP'}, {id:'eso-market',name:'ESO market'}
 ] as const
 export type RetailerId = typeof retailers[number]['id']
-export type Deal = {retailer:string;product:string;offer:string;packageSize:string;priceCzk:number;unitPriceCzk:number;unit:'kg'|'l'|'ks';validFrom:string;validTo:string;sourceUrl:string;loyaltyRequired:boolean;verifiedOn:string}
+export type Deal = {retailer:string;product:string;offer:string;packageSize:string;priceCzk:number;unitPriceCzk:number;unit:'kg'|'l'|'ks';validFrom:string;validTo:string;sourceUrl:string;loyaltyRequired:boolean;verifiedOn:string;condition?:string}
 export type Flyer = {retailerId:string;title:string;validity:string;sourceUrl:string}
 export type DealData = {generatedOn:string;reportOk:boolean;flyersOk:boolean;offers:Deal[];flyers:Flyer[];week?:string;weekFrom?:string;weekTo?:string}
 export type DealPrefs = {enabled:boolean;stores:RetailerId[]}
@@ -49,7 +49,8 @@ const aliases:Record<string,string[]> = {
   'zrnkova kava':['zrnkova kava','kava zrnkova'],
   'mleta kava':['mleta kava','kava mleta'],
   'olivovy olej':['olivovy olej','olej olivovy'],
-  'cocka':['cocka']
+  'cocka':['cocka'],
+  'dzus':['dzus','ovocny dzus','dzusy','100% dzus','dzus 100%']
 }
 export function matchesDeal(name:string,deal:Deal):boolean {
   // Remove trailing quantities only: "máslo arašídové" must not match dairy butter.
@@ -86,4 +87,14 @@ export function flyerDates(value:string):{from:string;to:string}|null {
 export function flyerStatus(validity:string,today=pragueToday()):'active'|'upcoming'|'expired'|'unknown' {
   const dates=flyerDates(validity)
   return !dates?'unknown':dates.from>today?'upcoming':dates.to<today?'expired':'active'
+}
+
+/** Individually checked public flyer prices for the current period. Not a catalogue
+ * copy and never extended past the verification date/printed validity. */
+const individuallyVerified:Deal[]=[
+  {retailer:'Qanto',product:'Džus',offer:'Relax 100% jablko',packageSize:'1 l',priceCzk:28.19,unitPriceCzk:28.19,unit:'l',validFrom:'2026-12-16',validTo:'2026-12-31',sourceUrl:'https://letakovalupa.cz/qanto/letak-qanto-16-12-2026/strana-5',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Leták Qanto+; ověř prodejnu'},
+  {retailer:'Albert',product:'Džus',offer:'Pfanner Džus 100% jablko',packageSize:'2 l',priceCzk:69.9,unitPriceCzk:34.95,unit:'l',validFrom:'2026-12-27',validTo:'2027-01-03',sourceUrl:'https://letakovalupa.cz/albert/letak-pro-hypermarkety-27-12-2026/strana-30',loyaltyRequired:false,verifiedOn:'2026-12-29',condition:'Hypermarket; ověř prodejnu'}
+]
+export function supplementalDeals(stores:RetailerId[],today=pragueToday()):Deal[]{
+  return activeDeals({generatedOn:'2026-12-29',reportOk:true,flyersOk:false,offers:individuallyVerified,flyers:[]},stores,today)
 }
