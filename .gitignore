@@ -4,3 +4,5 @@ dist/
 firebase-debug.log*
 
 /public/ocr/
+
+/public/deals-data.json

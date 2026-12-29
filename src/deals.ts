@@ -1,0 +1,89 @@
+/** Public price report and flyer RSS, downloaded at deploy time. Shopping data stays local. */
+export const retailers = [
+  {id:'lidl',name:'Lidl'}, {id:'kaufland',name:'Kaufland'}, {id:'penny',name:'Penny'},
+  {id:'albert',name:'Albert'}, {id:'tesco',name:'Tesco'}, {id:'billa',name:'Billa'},
+  {id:'globus',name:'Globus'}, {id:'qanto',name:'Qanto'}, {id:'terno',name:'Terno'},
+  {id:'cba',name:'CBA'}, {id:'jip',name:'JIP'}, {id:'eso-market',name:'ESO market'}
+] as const
+export type RetailerId = typeof retailers[number]['id']
+export type Deal = {retailer:string;product:string;offer:string;packageSize:string;priceCzk:number;unitPriceCzk:number;unit:'kg'|'l'|'ks';validFrom:string;validTo:string;sourceUrl:string;loyaltyRequired:boolean;verifiedOn:string}
+export type Flyer = {retailerId:string;title:string;validity:string;sourceUrl:string}
+export type DealData = {generatedOn:string;reportOk:boolean;flyersOk:boolean;offers:Deal[];flyers:Flyer[];week?:string;weekFrom?:string;weekTo?:string}
+export type DealPrefs = {enabled:boolean;stores:RetailerId[]}
+export const defaultPrefs:DealPrefs = {enabled:true,stores:retailers.map(r=>r.id)}
+const storageKey=(uid:string)=>'nanakup:deal-preferences:'+uid
+export function loadDealPrefs(uid:string):DealPrefs {
+  try {
+    const saved=JSON.parse(localStorage.getItem(storageKey(uid))||'null')
+    if(saved && Array.isArray(saved.stores))return {enabled:saved.enabled!==false,stores:retailers.filter(r=>saved.stores.includes(r.id)).map(r=>r.id)}
+  }catch{}
+  return defaultPrefs
+}
+export function saveDealPrefs(uid:string,prefs:DealPrefs) {try{localStorage.setItem(storageKey(uid),JSON.stringify(prefs))}catch{}}
+export const norm = (value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9%]+/g,' ').trim()
+export const storeId=(name:string)=>retailers.find(r=>norm(r.name)===norm(name))?.id
+export const pragueToday=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)
+export const safeSource=(value:string)=>{try {const u=new URL(value);return u.protocol==='https:'&&u.hostname==='letakovalupa.cz'&&!u.username&&!u.password&&u.port===''}catch{return false}}
+const datePattern=/^\d{4}-\d{2}-\d{2}$/
+const positive=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>0
+export function activeDeals(data:DealData|null,stores:RetailerId[],today=pragueToday()):Deal[] {
+  if(!data?.reportOk||!datePattern.test(data.generatedOn)||!Array.isArray(data.offers))return []
+  const age=(Date.parse(today)-Date.parse(data.generatedOn))/86400000
+  if(!Number.isFinite(age)||age<0||age>3)return []
+  return data.offers.filter(d=>{
+    const id=typeof d?.retailer==='string'&&storeId(d.retailer)
+    return id&&stores.includes(id)&&typeof d.product==='string'&&typeof d.offer==='string'&&typeof d.packageSize==='string'&&
+      positive(d.priceCzk)&&positive(d.unitPriceCzk)&&['kg','l','ks'].includes(d.unit)&&typeof d.loyaltyRequired==='boolean'&&
+      typeof d.sourceUrl==='string'&&safeSource(d.sourceUrl)&&datePattern.test(d.validFrom)&&datePattern.test(d.validTo)&&
+      datePattern.test(d.verifiedOn)&&d.validFrom<=today&&d.validTo>=today&&d.verifiedOn<=today&&
+      (Date.parse(today)-Date.parse(d.verifiedOn))/86400000<=3
+  })
+}
+const aliases:Record<string,string[]> = {
+  'bily jogurt':['jogurt','jogurt bily','bile jogurty','bily jogurt'],
+  'mekky tvaroh':['tvaroh','tvaroh mekky','mekky tvaroh'],
+  'maslo':['maslo'],
+  'gouda':['gouda','syr gouda','gouda syr'],
+  'eidam':['eidam','syr eidam','eidam syr'],
+  'anglicka slanina':['anglicka slanina','slanina anglicka'],
+  'zrnkova kava':['zrnkova kava','kava zrnkova'],
+  'mleta kava':['mleta kava','kava mleta'],
+  'olivovy olej':['olivovy olej','olej olivovy'],
+  'cocka':['cocka']
+}
+export function matchesDeal(name:string,deal:Deal):boolean {
+  // Remove trailing quantities only: "máslo arašídové" must not match dairy butter.
+  const key=norm(name).replace(/\s+\d+(?:\s+\d+)?\s*(?:kg|g|ml|l|ks)$/,'').trim()
+  if(!key)return false
+  const product=norm(deal.product),offer=norm(deal.offer)
+  if(key===product||key===offer||(aliases[product]||[]).includes(key))return true
+  const tokens=key.split(' ')
+  return tokens.length>1&&tokens.every(token=>offer.split(' ').includes(token))
+}
+export function recommendations(name:string,offers:Deal[]):Deal[] {
+  return offers.filter(d=>matchesDeal(name,d)).sort((a,b)=>a.unit===b.unit?a.unitPriceCzk-b.unitPriceCzk:a.unit.localeCompare(b.unit))
+}
+export function searchDealsUrl(name:string) {const u=new URL('https://www.kupi.cz/hledej');u.searchParams.set('f',name);return u.toString()}
+export function flyerUrl(id:RetailerId){return 'https://letakovalupa.cz/'+id}
+export const money=(price:number)=>new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK'}).format(price)
+export const dateLabel=(date:string)=>datePattern.test(date)?date.slice(8,10).replace(/^0/,'')+'. '+date.slice(5,7).replace(/^0/,'')+'. '+date.slice(0,4):date
+
+/** RSS lists new editions, not necessarily today's editions. Interpret its printed validity without guessing. */
+export function flyerDates(value:string):{from:string;to:string}|null {
+  const clean=value.replace(/\s+/g,' ').trim()
+  const match=clean.match(/^(\d{1,2})\.\s*(?:(\d{1,2})\.\s*)?(?:(\d{4})\s*)?[–-]\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/)
+  if(!match)return null
+  const [,fd,fm,fy,td,tm,ty]=match
+  const year=Number(fy||(fm&&Number(fm)>Number(tm)?Number(ty)-1:ty))
+  function date(y:number,m:number,d:number) {
+    const iso=[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-')
+    const time=Date.parse(iso+'T00:00:00Z')
+    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===iso?iso:null
+  }
+  const from=date(year,Number(fm||tm),Number(fd)),to=date(Number(ty),Number(tm),Number(td))
+  return from&&to&&from<=to?{from,to}:null
+}
+export function flyerStatus(validity:string,today=pragueToday()):'active'|'upcoming'|'expired'|'unknown' {
+  const dates=flyerDates(validity)
+  return !dates?'unknown':dates.from>today?'upcoming':dates.to<today?'expired':'active'
+}

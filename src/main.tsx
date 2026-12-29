@@ -11,6 +11,7 @@ import { registerPush, unregisterPush, storedDevice, changePushPreference, type 
 import { pushConfigured } from './push-config'
 import {version} from '../package.json'
 import {PdfImportForm} from './pdf-import-form'
+import {DealsPanel} from './deals-panel'
 import type {PdfItem} from './pdf-import'
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
@@ -502,6 +503,12 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       {suggestions.length>0 && <div className="suggestions" aria-label="Návrhy z historie">{suggestions.map(entry=><button key={entry.id} onPointerDown={event=>event.preventDefault()} onClick={()=>{setDraft(entry.name);setQty(entry.qty);setSuggest(false);qtyInput.current?.focus()}}>{entry.name}<span>{entry.qty}</span></button>)}</div>}
     </div>
     <div className="pdf-launch"><button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Import PDF / fotky</button></div>
+    {shopping && <DealsPanel uid={user.uid} items={items.rows} online={online} addOffer={(name,qty)=>{
+      const known=historyItems.find(entry=>normalize(entry.name)===normalize(name))
+      const item={name:name.slice(0,120),qty:qty.slice(0,80),category:known?.category||guessCategory(name),done:false,rank:Math.max(Date.now(),(open.at(-1)?.rank??0)+1),author:user.uid}
+      const match=open.find(entry=>normalize(entry.name)===normalize(name))
+      if(match)setDuplicate({item,match});else finishAdd(item)
+    }}/>}
     <div className="activity-status" role="status" aria-atomic="true">{activity.count > 0 && newItemsMessage(activity.count)}</div>
     {activity.count > 0 && <div className="activity-banner">
       <span aria-hidden="true">{newItemsMessage(activity.count)}</span>

@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
 permissions:
   contents: read
   pages: write
@@ -23,7 +25,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test src/list-types.test.mjs src/pdf-import.test.mjs src/import-material.test.mjs functions/push-routing.test.js
+      - run: node --test src/list-types.test.mjs src/pdf-import.test.mjs src/import-material.test.mjs src/deals.test.mjs functions/push-routing.test.js
+      - run: python3 scripts/update-deals.py
       - run: npm run build
         env:
           VITE_PUSH_VAPID_KEY: ${{ vars.VITE_PUSH_VAPID_KEY }}

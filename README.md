@@ -1,4 +1,4 @@
-# NaNákup 0.9.24
+# NaNákup 0.9.25
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -43,3 +43,6 @@ Ve vybraném seznamu je tlačítko **Import z PDF**. Soubor s textem zpracuje PD
 
 ### 0.9.24 – import fotky, fotoaparátu a schránky
 Import položek podporuje výběr PDF, obrázku, zadní fotoaparát a vložení ze schránky (PDF nebo obrázek, pokud prohlížeč předá soubor, případně text). Rozpoznávání češtiny a angličtiny probíhá lokálně pomocí Tesseract.js; načítá se až při prvním použití, bez nahrávání fotky na server. U každé položky zůstává upravitelný náhled před uložením. Na iOS je přístup ke schránce omezený Safari; pokud soubor nelze vložit, použij výběr souboru nebo vložený text. Textová PDF zůstávají podporována; obrazové PDF lze vyfotit nebo převést na obrázek.
+
+### 0.9.25 – akce a letáky
+Nákupní seznamy ukazují shody neodškrtnutých položek s aktuálními akčními cenami z veřejného Cenového barometru letakovalupa.cz. Přehled se aktualizuje denně, zobrazuje cenu balení, cenu za kg/l, obchod, platnost a odkaz na zdroj. Umožňuje přidání další nabídky, nastavení oblíbených obchodů, přímé vyhledávání položek na Kupi.cz a přehled platných i budoucích letáků. Barometr pokrývá deset základních potravin, vynechává podmíněné ceny a není úplnou databází. Podrobnosti viz DEALS.md.
