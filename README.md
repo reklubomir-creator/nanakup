@@ -1,4 +1,4 @@
-# NaNákup 0.9.28
+# NaNákup 0.9.29
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -55,3 +55,6 @@ Samostatný blok Akce a letáky je odstraněn. U každé neodškrtnuté nákupn�
 
 ### 0.9.28 – čisté řádky nákupního seznamu
 Položky bez ověřené aktuální nabídky nemají žádný další řádek, ikonu ani odkaz. Ověřená akce je kompaktní text pod názvem položky. Ruční hledání akcí je dostupné v dialogu Upravit položku (tři tečky), bez ohledu na automatická doporučení.
+
+### 0.9.29 – více vážených balení na stejném řádku
+Při kopírování z PDF na iOS mohou být údaje o několika vážených baleních spojeny do jednoho řádku a celkové ceny na samostatný řádek. Import nyní rozpoznává každé množství, sčítá ho a další produkt již nelepí k názvu předchozího. Nečitelné cenové řádky se neimportují jako názvy, případné neznámé množství je označeno k ruční kontrole.

@@ -27,3 +27,14 @@ test('one complete receipt row, and standalone duplicated prices are never list 
  assert.deepEqual(parsePdfLines(['51,21 Kč 51,21 Kč','1× 59,90 Kč 59,90 Kč','59,90 Kč']).items,[])
  assert.deepEqual(parsePdfLines(['Nákupní seznam','Mléko 2 l','51,21 Kč 51,21 Kč']).items,[{name:'Mléko',qty:'2 l'}])
 })
+test('iOS clipboard joins two weighed packages into a single line and sends totals separately',()=>{
+ const r=parsePdfLines(['Kuře celé třída A od českého výrobce','1.438 kg × 89,90 Kč/kg 1.426 kg × 89,90 Kč/kg 129,28 Kč','128,20 Kč','Kuřecí stehna od českého výrobce','0.470 kg × 109,90 Kč/kg 51,65 Kč'])
+ assert.deepEqual(r.items,[
+ {name:'Kuře celé třída A od českého výrobce',qty:'2 balení, 2,864 kg'},
+ {name:'Kuřecí stehna od českého výrobce',qty:'0,47 kg'}
+ ])
+})
+test('clipboard joins weighed packages and interleaved prices on the same line',()=>{
+ const r=parsePdfLines(['Kuře','1.438 kg × 89,90 Kč/kg 129,28 Kč 1.426 kg × 89,90 Kč/kg 128,20 Kč','Chléb','1× 39,90 Kč 39,90 Kč'])
+ assert.deepEqual(r.items,[{name:'Kuře',qty:'2 balení, 2,864 kg'},{name:'Chléb',qty:'1 ks'}])
+})

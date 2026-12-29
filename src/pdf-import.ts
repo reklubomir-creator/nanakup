@@ -7,9 +7,26 @@ export const PDF_MAX_PAGES = 30
 const tidy = (s:string) => s.replace(/[\u00a0\u202f]/g,' ').replace(/\s+/g,' ').trim()
 const number = (s:string) => Number(s.replace(',', '.'))
 const displayNumber = (n:number) => Number(n.toFixed(3)).toString().replace('.', ',')
-const receiptQuantity = /^([\d]+(?:[.,]\d+)?)\s*(kg|g|l|ml|ks)?\s*[×x]\s*[\d\s.,]+\s*Kč(?:\s*\/\s*\w+)?(?:\s+[\d\s.,]+\s*Kč)?\s*$/i
 // Clipboard may contain the price column as a separate line; never import money as a product.
 const priceOnly = /^(?:[\d\s.,]+\s*(?:Kč|CZK|€)(?:\s*\/\s*(?:kg|g|l|ml|ks))?\s*)+$/i
+type QuantityPart={value:number;unit:string}
+/** One PDF clipboard line can contain several weighed packages before the total-price column.
+ * Accept just complete quantity × price terms and intervening money, never product text. */
+function receiptQuantityParts(line:string):QuantityPart[]{
+  const pattern=/([\d]+(?:[.,]\d+)?)\s*(kg|g|l|ml|ks)?\s*[×x]\s*[\d\s.,]+\s*(?:Kč|CZK|€)(?:\s*\/\s*(?:kg|g|l|ml|ks))?/gi
+  const parts:QuantityPart[]=[]
+  let end=0
+  for(const match of line.matchAll(pattern)){
+    const gap=line.slice(end,match.index).trim()
+    if((!parts.length&&match.index!==0)||(gap&&!priceOnly.test(gap)))return []
+    const value=number(match[1])
+    if(!Number.isFinite(value)||value<=0)return []
+    parts.push({value,unit:match[2]?.toLowerCase()||'ks'})
+    end=match.index+match[0].length
+  }
+  const tail=line.slice(end).trim()
+  return parts.length&&(!tail||priceOnly.test(tail))?parts:[]
+}
 const receiptNoise = /^(?:účtenka|faktura|dodací list|rohlík\.cz|\d+\s+z\s+\d+|\d{1,2}:\d{2})$/i
 const deliveredStart = /^Doručené položky\s*$/i
 const deliveredEnd = /^(Doprava a platba|Doprava\b|Spropitné\b|Cena celkem\b|Zákazník\b|Dodavatel\b|Způsob úhrady\b)/i
@@ -22,10 +39,11 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
   const start=lines.findIndex(line=>deliveredStart.test(line))
   // A copied selection often starts directly with the first product, omitting the receipt heading.
   // Detect repeated quantity × price lines, or a single complete product/price pair.
-  const quantityLines=lines.filter(line=>receiptQuantity.test(line))
-  const headerlessReceipt=start<0 && (quantityLines.length>=2 || (quantityLines.length===1 && lines.length>=2 && receiptQuantity.test(lines.at(-1)!) && lines.slice(0,-1).some(line=>/\p{L}/u.test(line)&&!priceOnly.test(line))))
+  const quantityLines=lines.filter(line=>receiptQuantityParts(line).length>0)
+  const lastNonPrice=lines.filter(line=>!priceOnly.test(line)).at(-1)||''
+  const headerlessReceipt=start<0 && (quantityLines.length>=2 || (quantityLines.length===1 && lines.length>=2 && receiptQuantityParts(lastNonPrice).length>0 && lines.slice(0,-1).some(line=>/\p{L}/u.test(line)&&!priceOnly.test(line))))
   if (start>=0||headerlessReceipt) {
-    let names:string[]=[], qtyParts:{value:number;unit:string}[]=[]
+    let names:string[]=[], qtyParts:QuantityPart[]=[]
     const flush=()=>{
       if (!qtyParts.length) { names=[]; return }
       const name=names.join(' ')
@@ -45,9 +63,15 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
       if (deliveredEnd.test(line)) break
       if (deliveredStart.test(line)||header.test(line)||priceOnly.test(line)||receiptNoise.test(line)) continue
       if (skipSummary.test(line)) {if(qtyParts.length)flush();else names=[];continue}
-      const m=receiptQuantity.exec(line)
-      if (m) {
-        if (names.length && Number.isFinite(number(m[1])))qtyParts.push({value:number(m[1]),unit:m[2]?.toLowerCase()||'ks'})
+      const parts=receiptQuantityParts(line)
+      if (parts.length) {
+        if (names.length)qtyParts.push(...parts)
+        continue
+      }
+      // A damaged quantity/price row is never allowed to contaminate the next product.
+      if(/^\d/.test(line)&&/[×x]/i.test(line)&&/(?:Kč|CZK|€)/i.test(line)){
+        if(names.length&&!qtyParts.length)result.push({name:names.join(' '),qty:''})
+        flush();if(!warnings.some(w=>w.startsWith('Některé množství')))warnings.push('Některé množství nebylo možné přečíst. Zkontroluj položky bez množství.')
         continue
       }
       if(qtyParts.length)flush()
@@ -64,7 +88,7 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
   }
   for(const line of lines){
     const value = line.replace(/^\s*(?:[☐☑✓✔•●◦▪‣]|\[\s*[xX]?\s*\]|[-–—])\s*/u,'').trim()
-    if (!value || header.test(value)||receiptNoise.test(value)||skipSummary.test(value)||!/[\p{L}]/u.test(value)||priceOnly.test(value)||receiptQuantity.test(value))continue
+    if (!value || header.test(value)||receiptNoise.test(value)||skipSummary.test(value)||!/[\p{L}]/u.test(value)||priceOnly.test(value)||receiptQuantityParts(value).length>0)continue
     // Explicit separators are preferable to guessing units from a package size.
     let m = /^(.+?)\s+(?:[·|;]|[–—])\s*(.+)$/.exec(value)
     if(m){result.push({name:m[1].trim(),qty:m[2].trim()});continue}
