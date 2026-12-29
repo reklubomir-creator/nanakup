@@ -8,6 +8,9 @@ const tidy = (s:string) => s.replace(/[\u00a0\u202f]/g,' ').replace(/\s+/g,' ').
 const number = (s:string) => Number(s.replace(',', '.'))
 const displayNumber = (n:number) => Number(n.toFixed(3)).toString().replace('.', ',')
 const receiptQuantity = /^([\d]+(?:[.,]\d+)?)\s*(kg|g|l|ml|ks)?\s*[×x]\s*[\d\s.,]+\s*Kč(?:\s*\/\s*\w+)?(?:\s+[\d\s.,]+\s*Kč)?\s*$/i
+// Clipboard may contain the price column as a separate line; never import money as a product.
+const priceOnly = /^(?:[\d\s.,]+\s*(?:Kč|CZK|€)(?:\s*\/\s*(?:kg|g|l|ml|ks))?\s*)+$/i
+const receiptNoise = /^(?:účtenka|faktura|dodací list|rohlík\.cz|\d+\s+z\s+\d+|\d{1,2}:\d{2})$/i
 const deliveredStart = /^Doručené položky\s*$/i
 const deliveredEnd = /^(Doprava a platba|Doprava\b|Spropitné\b|Cena celkem\b|Zákazník\b|Dodavatel\b|Způsob úhrady\b)/i
 const header = /^(nákupní seznam|seznam (nákupu|položek)|připomínky|seznam věcí|dodací list|doručené položky|položky|shopping list|checklist|strana\s+\d+|page\s+\d+)[:\s]*$/i
@@ -17,7 +20,11 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
   const warnings:string[]=[]
   const result:PdfItem[]=[]
   const start=lines.findIndex(line=>deliveredStart.test(line))
-  if (start>=0) {
+  // A copied selection often starts directly with the first product, omitting the receipt heading.
+  // Detect repeated quantity × price lines, or a single complete product/price pair.
+  const quantityLines=lines.filter(line=>receiptQuantity.test(line))
+  const headerlessReceipt=start<0 && (quantityLines.length>=2 || (quantityLines.length===1 && lines.length>=2 && receiptQuantity.test(lines.at(-1)!) && lines.slice(0,-1).some(line=>/\p{L}/u.test(line)&&!priceOnly.test(line))))
+  if (start>=0||headerlessReceipt) {
     let names:string[]=[], qtyParts:{value:number;unit:string}[]=[]
     const flush=()=>{
       if (!qtyParts.length) { names=[]; return }
@@ -36,7 +43,8 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
     }
     for (const line of lines.slice(start+1)){
       if (deliveredEnd.test(line)) break
-      if (deliveredStart.test(line)||header.test(line)) continue
+      if (deliveredStart.test(line)||header.test(line)||priceOnly.test(line)||receiptNoise.test(line)) continue
+      if (skipSummary.test(line)) {if(qtyParts.length)flush();else names=[];continue}
       const m=receiptQuantity.exec(line)
       if (m) {
         if (names.length && Number.isFinite(number(m[1])))qtyParts.push({value:number(m[1]),unit:m[2]?.toLowerCase()||'ks'})
@@ -46,14 +54,17 @@ export function parsePdfLines(raw: readonly string[]): PdfImportResult {
       names.push(line)
     }
     flush()
-    if(result.length)return bound(result,'receipt',warnings)
+    if(result.length){
+      if(headerlessReceipt)warnings.push('Rozpoznána zkopírovaná účtenka. Ceny jsou vynechány, množství odpovídají údajům o nákupu.')
+      return bound(result,'receipt',warnings)
+    }
     warnings.push('Dodací list má jiný formát. Zkontroluj ruční výběr řádků.')
     // Do not turn receipt customer/payment information into generic candidates.
     return {items:[],format:'receipt',warnings}
   }
   for(const line of lines){
     const value = line.replace(/^\s*(?:[☐☑✓✔•●◦▪‣]|\[\s*[xX]?\s*\]|[-–—])\s*/u,'').trim()
-    if (!value || header.test(value)||skipSummary.test(value)||!/[\p{L}]/u.test(value)||/^\d+[.,]\d+\s*(?:Kč|€|CZK)$/i.test(value))continue
+    if (!value || header.test(value)||receiptNoise.test(value)||skipSummary.test(value)||!/[\p{L}]/u.test(value)||priceOnly.test(value)||receiptQuantity.test(value))continue
     // Explicit separators are preferable to guessing units from a package size.
     let m = /^(.+?)\s+(?:[·|;]|[–—])\s*(.+)$/.exec(value)
     if(m){result.push({name:m[1].trim(),qty:m[2].trim()});continue}

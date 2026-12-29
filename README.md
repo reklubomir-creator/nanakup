@@ -1,4 +1,4 @@
-# NaNákup 0.9.25
+# NaNákup 0.9.26
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -46,3 +46,6 @@ Import položek podporuje výběr PDF, obrázku, zadní fotoaparát a vložení 
 
 ### 0.9.25 – akce a letáky
 Nákupní seznamy ukazují shody neodškrtnutých položek s aktuálními akčními cenami z veřejného Cenového barometru letakovalupa.cz. Přehled se aktualizuje denně, zobrazuje cenu balení, cenu za kg/l, obchod, platnost a odkaz na zdroj. Umožňuje přidání další nabídky, nastavení oblíbených obchodů, přímé vyhledávání položek na Kupi.cz a přehled platných i budoucích letáků. Barometr pokrývá deset základních potravin, vynechává podmíněné ceny a není úplnou databází. Podrobnosti viz DEALS.md.
+
+### 0.9.26 – oprava kopie účtenky
+Při vložení zkopírovaných položek bez nadpisu rozpoznáme opakované řádky s množstvím a cenou jako účtenku. Ceny a souhrny se neimportují; velikost balení zůstane součástí názvu a skutečný počet nebo hmotnost se zobrazí jako množství. Řádky se zkontrolují před uložením. Stejná logika funguje při čtení PDF, fotky a textu ze schránky.

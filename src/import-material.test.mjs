@@ -13,3 +13,8 @@ test('clipboard parses Czech list text and quantities with editable results',()=
   assert.deepEqual(results.items,[{name:'Mléko',qty:'2 l'},{name:'Vejce',qty:'10 ks'},{name:'Rohlík',qty:'3'}])
 })
 test('empty or summary-only pasted text does not create items',()=>assert.throws(()=>readPastedText('Celkem: 100 Kč\n123'),/nenašel položky/))
+
+test('clipboard selection from receipt preserves purchased amount rather than size or price',()=>{
+ const result=readPastedText('Alnatura BIO Černý čaj 35g\n1× 51,21 Kč 51,21 Kč\nBílovická pekárna Královopolský chléb 1.1kg\n1× 59,90 Kč 59,90 Kč')
+ assert.deepEqual(result.items,[{name:'Alnatura BIO Černý čaj 35g',qty:'1 ks'},{name:'Bílovická pekárna Královopolský chléb 1.1kg',qty:'1 ks'}])
+})
