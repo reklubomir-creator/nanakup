@@ -1,4 +1,4 @@
-# NaNákup 0.9.33
+# NaNákup 0.9.34
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -71,3 +71,6 @@ Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import
 ### 0.9.33 – volitelné AI rozpoznání fotky
 - Cloudflare Workers AI Gemma 4, pouze po kliknutí, bez ukládání fotografií. Free účet, limit na uživatele, ověřený Firebase Google ID token; při vyčerpání zůstává místní OCR.
 - Nasazení Worker: spojit původní proxy z worker/original-proxy.mjs s worker/ocr.mjs, route /ocr; bindings AI, OCR_LIMIT (5/60 s). Logy a traces vypnuté.
+
+### 0.9.34 – dobrovolná podpora
+- Nenápadný odkaz se srdíčkem v Nastavení otevře centrální stránku podpory v nové záložce; seznamy a přihlášení zůstávají beze změny.

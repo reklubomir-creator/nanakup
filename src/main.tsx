@@ -89,9 +89,13 @@ function App() {
         {configured ? <button className="primary" disabled={user===undefined} onClick={()=>void login().catch(fail)}>Přihlásit se přes Google</button> : <p>Přihlášení čeká na připojení Firebase.</p>}
         {code && <p>Pozvánka se otevře po přihlášení.</p>}
       </main>}
-    {!user && settings && <Dialog title="Nastavení" close={()=>setSettings(false)}><Theme theme={theme} change={setTheme}/><small>NaNákup {version}</small></Dialog>}
+    {!user && settings && <Dialog title="Nastavení" close={()=>setSettings(false)}><Theme theme={theme} change={setTheme}/><SupportLink/><small>NaNákup {version}</small></Dialog>}
     {notice && <aside className="notice" role="status">{notice}<button className="icon" aria-label="Skrýt zprávu" onClick={()=>setNotice('')}>×</button></aside>}
   </NoticeContext.Provider>
+}
+
+function SupportLink() {
+  return <a className="support-link" href="https://lubarek.cz/podpora.html?app=nanakup" target="_blank" rel="noopener noreferrer" title="Podpořit vývoj"><span aria-hidden="true">♡</span> Podpořit vývoj</a>
 }
 
 function Theme({theme,change}:{theme:string;change:(theme:string)=>void}) {
@@ -377,6 +381,7 @@ function Workspace({user,online,code,setCode,fail,notify,settings,setSettings,th
       </section>
       <DealSettings prefs={dealPrefs} update={changeDealPrefs}/>
       <button className="secondary" onClick={()=>{void (pushDevice ? unregisterPush(user.uid,pushDevice).then(()=>setPushDevice(null)) : Promise.resolve()).then(()=>signOut(auth)).catch(fail);setSettings(false)}}>Odhlásit se</button>
+      <SupportLink/>
       <small>NaNákup {version}</small>
     </Dialog>}
   </main>

@@ -151,3 +151,9 @@ dialog small{display:block;color:var(--muted);margin-top:14px}
 
 .import-photo .ai-ocr{width:100%;margin:8px 0}
 .import-photo small{display:block;color:var(--muted)}
+
+/* Dobrovolná podpora v nastavení (bez zásahu do seznamů). */
+.support-link{display:flex;align-items:center;gap:8px;min-height:44px;width:fit-content;color:var(--muted);font-size:14px;font-weight:650;text-decoration:none;padding:8px 0;margin-top:8px;border-radius:4px}
+.support-link span{font-size:22px;line-height:1;color:var(--danger)}
+.support-link:hover{text-decoration:underline}
+.support-link:focus-visible{outline:2px solid #9176ce;outline-offset:3px}
