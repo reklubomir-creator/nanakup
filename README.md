@@ -1,4 +1,4 @@
-# NaNákup 0.9.34
+# NaNákup 0.9.35
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
@@ -74,3 +74,6 @@ Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import
 
 ### 0.9.34 – dobrovolná podpora
 - Nenápadný odkaz se srdíčkem v Nastavení otevře centrální stránku podpory v nové záložce; seznamy a přihlášení zůstávají beze změny.
+
+### 0.9.35 – QR přímo v aplikaci
+- Srdíčko v Nastavení otevře dialog s dobrovolným QR příspěvkem uvnitř aplikace. Údaje z centrální veřejné stránky se načítají pouze po otevření, bez přihlašovacích údajů; odkaz na samostatnou stránku zůstává jako záloha.

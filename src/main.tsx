@@ -15,6 +15,7 @@ import {DealSettings,DealRecommendation,useDealPreferences,useDealOffers} from '
 import {searchDealsUrl,type DealPrefs} from './deals'
 import type {PdfItem} from './pdf-import'
 import './style.css'
+import './support-dialog.js'
 import { registerSW } from 'virtual:pwa-register'
 
 registerSW({ immediate: true })
