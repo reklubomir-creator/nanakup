@@ -95,3 +95,6 @@ Možnost vybrat věrnostní aplikace v Nastavení, ověřené ceny s aplikací i
 
 ### 0.9.39 – stránkování widgetu
 - Widget v1.3: střední velikost 3 položky, velká 5. Šipky procházejí celý seznam v obou směrech, číslo stránky a celkový počet zůstávají viditelné; výběr stránky se uchovává lokálně. Malý widget nadále otevírá celý seznam. Párování a oprávnění zůstávají beze změny.
+
+### 0.9.40 – dva sloupce velkého widgetu
+- Widget v1.4: velká velikost má dva sloupce po pěti položkách, kompaktní záhlaví, delší názvy a množství ve dvou řádcích. Střední a malá velikost jsou beze změny.
