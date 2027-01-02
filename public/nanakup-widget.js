@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: shopping-basket;
-// NaNákup widget v1.0 – dedicated read-only account, never Google credentials.
+// NaNákup widget v1.1 – dedicated scoped account, never Google credentials.
 const KEY = 'NaNakup.widget.v1';
 const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
 const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
@@ -32,12 +32,24 @@ async function renew(account){
 async function readList(a){
   let grant;
   try{grant=await request(BASE+'/widgetLinks/'+encodeURIComponent(a.uid),'GET',null,a.id)}catch(e){if(/PERMISSION_DENIED|Missing or insufficient permissions|HTTP_403|HTTP_404|NOT_FOUND/i.test(e.message))throw new Error('NOT_PAIRED');throw e}
-  const id=grant.fields?.listId?.stringValue, label=grant.fields?.label?.stringValue;
+  const id=grant.fields?.listId?.stringValue, label=grant.fields?.label?.stringValue,canCheck=grant.fields?.canCheck?.booleanValue===true;
   if(!id||!label)throw new Error('NOT_PAIRED');
   const result=await request(BASE+'/lists/'+encodeURIComponent(id)+':runQuery','POST',{structuredQuery:{from:[{collectionId:'items'}],where:{fieldFilter:{field:{fieldPath:'done'},op:'EQUAL',value:{booleanValue:false}}},select:{fields:[{fieldPath:'name'},{fieldPath:'qty'},{fieldPath:'rank'}]}}},a.id);
   if(!Array.isArray(result))throw new Error('BAD_DATA');
-  const items=result.filter(row=>row.document).map(row=>{const f=row.document.fields||{};return {name:f.name?.stringValue||'',qty:f.qty?.stringValue||'',rank:Number(f.rank?.integerValue??f.rank?.doubleValue??0)}}).filter(x=>x.name).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'cs'));
-  return {id,label,items,time:Date.now()};
+  const items=result.filter(row=>row.document).map(row=>{const f=row.document.fields||{};return {id:row.document.name?.split('/').pop()||'',version:row.document.updateTime||'',name:f.name?.stringValue||'',qty:f.qty?.stringValue||'',rank:Number(f.rank?.integerValue??f.rank?.doubleValue??0)}}).filter(x=>x.name).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'cs'));
+  return {id,label,canCheck,items,time:Date.now()};
+}
+function actionId(list,item){return JSON.stringify(['check',list.id,item.id,item.version]);}
+async function performCheck(account,data,action){
+  if(!data.canCheck||typeof action?.id!=='string')return false;
+  let value;try{value=JSON.parse(action.id)}catch{return false}
+  if(!Array.isArray(value)||value.length!==4||value[0]!=='check'||value[1]!==data.id)return false;
+  const item=data.items.find(i=>i.id===value[2]&&i.version===value[3]&&i.version);
+  if(!item||!/^[A-Za-z0-9_-]+$/.test(item.id))return false;
+  const doc='projects/nanakup-eab4d/databases/(default)/documents/lists/'+data.id+'/items/'+item.id;
+  // Update mask and exact revision: no broad overwrite, no duplicate writes on retry.
+  await request(BASE+':commit','POST',{writes:[{update:{name:doc,fields:{done:{booleanValue:true}}},updateMask:{fieldPaths:['done']},currentDocument:{updateTime:item.version}}]},account.id);
+  return true;
 }
 function label(stack,str,size,color=colors.ink,bold=false){const t=stack.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size);t.textColor=new Color(color);t.lineLimit=1;t.minimumScaleFactor=.65;return t}
 function build(data,error){
@@ -46,17 +58,27 @@ function build(data,error){
   w.addSpacer(7);
   if(!data){label(w,error==='NOT_PAIRED'?'Připoj widget':'Načtení se nezdařilo',15,colors.ink,true);w.addSpacer(5);const t=label(w,error==='NOT_PAIRED'?'Spusť skript v Scriptable.':'Zkontroluj připojení.',12,colors.muted);t.lineLimit=2;w.addSpacer();return w}
   w.url=WEB+'?seznam='+encodeURIComponent(data.id);
-  label(w,data.label,13,colors.muted,true);w.addSpacer(3);
-  const row=w.addStack();row.bottomAlignContent();label(row,data.items.length,family==='small'?34:32,colors.green,true);row.addSpacer(6);label(row,'zbývá',12,colors.muted);row.addSpacer();
-  const max=family==='small'?1:family==='large'?7:2;
-  if(data.items.length===0){w.addSpacer(4);label(w,'Všechno nakoupeno ✓',12,colors.green,true)}
-  else for(const i of data.items.slice(0,max)){w.addSpacer(3);const item=w.addStack();label(item,'○',12,colors.green,true);item.addSpacer(5);label(item,i.name,12);item.addSpacer();if(i.qty)label(item,i.qty,11,colors.muted)}
-  w.addSpacer();const footer=w.addStack();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();label(footer,'Otevřít ↗',9,colors.muted,true);return w;
+  const isSmall=family==='small', isMedium=family==='medium';
+  const body=w.addStack(); if(isMedium)body.centerAlignContent();else body.layoutVertically();
+  const summary=body.addStack();summary.layoutVertically();
+  if(isMedium)summary.size=new Size(104,0);
+  label(summary,data.label,12,colors.muted,true);summary.addSpacer(2);
+  const counter=summary.addStack();counter.bottomAlignContent();label(counter,data.items.length,isSmall?34:32,colors.green,true);counter.addSpacer(5);label(counter,'zbývá',11,colors.muted);
+  body.addSpacer(isMedium?9:4);const rows=body.addStack();rows.layoutVertically();
+  const max=isSmall?1:isMedium?3:5;
+  if(data.items.length===0){label(rows,'Všechno nakoupeno ✓',12,colors.green,true)}
+  else for(const i of data.items.slice(0,max)){const row=rows.addStack();row.centerAlignContent();if(data.canCheck&&i.id&&i.version&&typeof row.addButton==='function'&&!isSmall){row.addButton('✓',{id:actionId(data,i)});}else label(row,'○',12,colors.green,true);row.addSpacer(4);label(row,i.name,12);row.addSpacer();if(i.qty)label(row,i.qty,10,colors.muted);rows.addSpacer(2)}
+  w.addSpacer();const footer=w.addStack();footer.centerAlignContent();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();if(error==='CHECK_FAILED'){label(footer,'Nepodařilo se odškrtnout',9,'#a2294e',true);footer.addSpacer(3)}else if(!isSmall)label(footer,'Otevřít ↗',9,colors.muted,true);if(typeof footer.addRefreshButton==='function'&&!isSmall){footer.addSpacer(5);footer.addRefreshButton('↻')}return w;
 }
 let account=stored(),data=null,error='NOT_PAIRED';
 try{
   if(!account&&!config.runsInWidget)account=await createAccount();
-  if(account){account=await renew(account);data=await readList(account)}
+  if(account){account=await renew(account);data=await readList(account);
+    if(config.runsInWidget && typeof args!=='undefined' && args.widgetAction){
+      try{if(await performCheck(account,data,args.widgetAction))data=await readList(account)}
+      catch{error='CHECK_FAILED';try{data=await readList(account)}catch{data=null}}
+    }
+  }
 }catch(e){error=e.message==='NOT_PAIRED'?'NOT_PAIRED':e.message;}
 if(!config.runsInWidget&&!data){
   const dialog=new Alert();dialog.title='NaNákup – widget';

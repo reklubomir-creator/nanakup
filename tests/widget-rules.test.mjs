@@ -10,7 +10,7 @@ const list=(id,owner,memberIds)=>({name:id,owner,memberIds,names:Object.fromEntr
 const item=(name,done)=>({name,qty:'1 ks',category:'other',done,rank:1,author:'owner'});
 try{
  await env.withSecurityRulesDisabled(async context=>{const db=context.firestore();await setDoc(doc(db,'lists/list-a'),list('list-a','owner',['owner','member']));await setDoc(doc(db,'lists/list-b'),list('list-b','stranger',['stranger']));await setDoc(doc(db,'lists/list-a/items/i1'),item('Mléko',false));await setDoc(doc(db,'lists/list-a/items/i2'),item('Chléb',true));await setDoc(doc(db,'lists/list-a/history/h'),{name:'Mléko',qty:'1',category:'other'});await setDoc(doc(db,'lists/list-b/items/i1'),item('Jablko',false));});
- const grant={listId:'list-a',label:'list-a',grantor:'member',createdAt:serverTimestamp()};
+ const grant={listId:'list-a',label:'list-a',grantor:'member',createdAt:serverTimestamp(),canCheck:true};
  await assertFails(getDoc(doc(widget,'lists/list-a/items/i1')));
  await assertFails(setDoc(doc(stranger,'widgetLinks',uid),{...grant,grantor:'stranger'}));
  await assertFails(setDoc(doc(unlinked,'widgetLinks',other),{...grant,grantor:other}));
@@ -26,16 +26,29 @@ try{
  await assertFails(getDoc(doc(widget,'lists/list-b/items/i1')));
  await assertFails(getDoc(doc(widget,'lists/list-a')));
  await assertFails(getDoc(doc(widget,'lists/list-a/history/h')));
- await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:true}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{name:'Změna'}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:true,qty:'10'}));
+ await assertFails(updateDoc(doc(widget,'lists/list-b/items/i1'),{done:true}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i2'),{done:false}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:false}));
+ await assertSucceeds(setDoc(doc(member,'widgetLinks',other),{...grant,canCheck:false}));
+ await assertSucceeds(getDoc(doc(unlinked,'lists/list-a/items/i1')));
+ await assertFails(updateDoc(doc(unlinked,'lists/list-a/items/i1'),{done:true}));
+ await assertFails(updateDoc(doc(unlinked,'widgetLinks',other),{canCheck:true}));
+ await assertSucceeds(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:true}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:false}));
  await assertFails(deleteDoc(doc(widget,'lists/list-a/items/i1')));
  await assertFails(setDoc(doc(widget,'lists/default-'+uid),list('default-'+uid,uid,[uid])));
  await assertFails(setDoc(doc(widget,'lists/list-a/items/new'),item('Voda',false)));
  await assertFails(updateDoc(doc(stranger,'widgetLinks',uid),{listId:'list-b'}));
+ await assertSucceeds(updateDoc(doc(owner,'lists/list-a/items/i1'),{done:false}));
  await assertSucceeds(updateDoc(doc(owner,'lists/list-a/items/i1'),{done:true}));
  let empty=await assertSucceeds(getDocs(query(collection(widget,'lists/list-a/items'),where('done','==',false))));if(empty.size!==0)throw Error('wrong count');
  await assertSucceeds(updateDoc(doc(owner,'lists/list-a'),{memberIds:['owner']}));
  await assertFails(getDocs(query(collection(widget,'lists/list-a/items'),where('done','==',false))));
+ await assertSucceeds(updateDoc(doc(owner,'lists/list-a/items/i1'),{done:false}));
+ await assertFails(updateDoc(doc(widget,'lists/list-a/items/i1'),{done:true}));
  await assertSucceeds(deleteDoc(doc(member,'widgetLinks',uid)));
  await assertFails(getDoc(doc(widget,'widgetLinks',uid)));
- console.log('24 widget security scenarios passed');
+ console.log('Interactive widget security scenarios passed');
 } finally {await env.cleanup();}
