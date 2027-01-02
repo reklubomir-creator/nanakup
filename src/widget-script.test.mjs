@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../public/nanakup-widget.js',import.meta.url),'utf8');
 const a={uid:'a'.repeat(28),refresh:'refresh-fixture',id:'id-fixture',expires:Date.now()+3600000};
-async function run({account=a,denied=false,items=true,family='medium',background=true,canCheck=false,action=null,failCommit=false,extraItems=0,pageState=null,stackActions=true}={}){
+async function run({account=a,denied=false,items=true,family='medium',background=true,canCheck=false,action=null,failCommit=false,extraItems=0,pageState=null,stackActions=true,screenWidth=375,isPad=false}={}){
  const calls=[],texts=[];let widget,copied,preview,checked=false;const actions=[];
  class Stack{addStack(){return new Stack()}addSpacer(){}centerAlignContent(){}layoutVertically(){}layoutHorizontally(){}bottomAlignContent(){}setPadding(){}addButton(t,o){texts.push(t);actions.push(o.id)}addRefreshButton(){} addText(t){texts.push(t);return {}}}
  if(stackActions)Stack.prototype.setAction=function(title,o){actions.push(o.id)};
@@ -12,7 +12,7 @@ async function run({account=a,denied=false,items=true,family='medium',background
  const keychain=new Map();if(pageState)keychain.set('NaNakup.widget.v1.page.'+family,JSON.stringify(pageState));if(account)keychain.set('NaNakup.widget.v1',JSON.stringify(account));
  class Alert{addAction(){}addCancelAction(){}async presentAlert(){return 0}}
  class ListWidget extends Stack{async presentMedium(){preview=true}}
- await vm.runInNewContext('(async()=>{'+source+'})()',{Date,JSON,Number,Array,String,encodeURIComponent,config:{widgetFamily:family,runsInWidget:background},args:{widgetAction:action},Keychain:{contains:k=>keychain.has(k),get:k=>keychain.get(k),set:(k,v)=>keychain.set(k,v)},ListWidget,Request,Alert,Size:class Size{},Color:class Color{},Font:{systemFont(){},boldSystemFont(){}},Pasteboard:{copyString(v){copied=v}},Script:{setWidget(w){widget=w},complete(){}}});
+ await vm.runInNewContext('(async()=>{'+source+'})()',{Date,JSON,Number,Array,String,encodeURIComponent,config:{widgetFamily:family,runsInWidget:background},args:{widgetAction:action},Keychain:{contains:k=>keychain.has(k),get:k=>keychain.get(k),set:(k,v)=>keychain.set(k,v)},ListWidget,Request,Alert,Device:{screenSize:()=>({width:screenWidth,height:900}),isPad:()=>isPad},Size:class Size{},Color:class Color{},Font:{systemFont(){},boldSystemFont(){}},Pasteboard:{copyString(v){copied=v}},Script:{setWidget(w){widget=w},complete(){}}});
  return {calls,texts,widget,copied,preview,actions,pageState:JSON.parse(keychain.get('NaNakup.widget.v1.page.'+family)||'null')};
 }
 test('chosen list uses read-only query and shows count, names and direct URL',async()=>{const r=await run();assert.equal(r.calls.length,2);assert.equal(r.calls[1].method,'POST');const body=JSON.parse(r.calls[1].body);assert.equal(body.structuredQuery.where.fieldFilter.value.booleanValue,false);assert.equal(r.calls[0].headers.Authorization,'Bearer id-fixture');assert.equal(r.calls[1].headers.Authorization,'Bearer id-fixture');assert.equal(r.calls[1].headers['Content-Type'],'application/json');assert.equal(r.widget.url,'https://nanakup.lubarek.cz/?seznam=example-list');assert(r.texts.includes('2'));assert(r.texts.includes('Mléko'));assert(r.texts.includes('Chléb'))});
@@ -55,4 +55,17 @@ test('page action for other list, family, or small widget is ignored',async()=>{
  for(const id of [JSON.stringify(['page','other-list','medium',1]),JSON.stringify(['page','example-list','large',1])]){
  const r=await run({extraItems:5,action:{id}});assert(r.texts.includes('1/3'));assert.equal(r.calls.length,2);}
  const small=await run({family:'small',extraItems:5,action:{id:JSON.stringify(['page','example-list','small',1])}});assert(!small.actions.length);assert(small.texts.includes('Chléb'));assert.equal(small.calls.length,2);
+});
+
+test('roomier iPhones fit 20 items while smaller widths retain safe capacities',async()=>{
+ for(const [screenWidth,expected] of [[402,20],[430,20],[393,18],[375,16],[320,16]]){
+   const r=await run({family:'large',screenWidth,extraItems:36,canCheck:true});
+   const itemActions=r.actions.filter(x=>JSON.parse(x)[0]==='check');
+   assert.equal(itemActions.length,expected);
+   assert(r.texts.includes('1/'+Math.ceil(38/expected)));
+ }
+ const r=await run({family:'large',screenWidth:402,extraItems:28,canCheck:true,action:{id:JSON.stringify(['page','example-list','large',1])}});
+ assert(r.texts.includes('2/2'));assert.equal(r.actions.filter(x=>JSON.parse(x)[0]==='check').length,10);
+ const ipad=await run({family:'large',screenWidth:820,isPad:true,extraItems:36,canCheck:true});
+ assert.equal(ipad.actions.filter(x=>JSON.parse(x)[0]==='check').length,16);
 });

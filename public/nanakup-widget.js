@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: shopping-basket;
-// NaNákup widget v1.5 – dedicated scoped account, never Google credentials.
+// NaNákup widget v1.6 – dedicated scoped account, never Google credentials.
 const KEY = 'NaNakup.widget.v1';
 const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
 const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
@@ -50,7 +50,18 @@ async function readList(a){
 const isLarge=family==='large';
 // Stack actions allow small native-looking checkboxes without the large system buttons.
 const compactLarge=isLarge&&typeof(new ListWidget().addStack()).setAction==='function';
-const largeRows=compactLarge?8:5;
+function largeRowCount(){
+  if(!compactLarge)return 5;
+  try{
+    const screen=Device.screenSize(),width=Math.min(screen.width,screen.height);
+    if(!Device.isPad()){
+      if(width>=400)return 10;
+      if(width>=390)return 9;
+    }
+  }catch{}
+  return 8;
+}
+const largeRows=largeRowCount();
 const pageSize=family==='small'?1:family==='medium'?3:isLarge?largeRows*2:5;
 const PAGE_KEY=KEY+'.page.'+family;
 function pageCount(data){return Math.max(1,Math.ceil(data.items.length/pageSize))}
