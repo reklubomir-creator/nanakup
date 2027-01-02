@@ -14,3 +14,5 @@
 .deal-stores{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px 10px}
 .deals-help{font-size:13px;line-height:1.5;color:var(--muted);margin:8px 0}
 .deals-help a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+
+.deal-loyalty{color:var(--green);font-weight:750}.deal-regular{color:var(--muted);font-weight:650}

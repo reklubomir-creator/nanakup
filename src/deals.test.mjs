@@ -79,3 +79,27 @@ test('a specific flavor is not recommended as a different generic product varian
  assert.equal(matchesDeal('Džus',juice),true)
  assert.equal(matchesDeal('Pfanner Džus 100% jablko 2l',juice),true)
 })
+
+
+test('loyalty price is visible as an alternative but is not assumed without the selected program',async()=>{
+ const {rankedRecommendations,supplementalDeals}=await import('./deals.ts');const offers=[deal,...supplementalDeals(['albert'],'2027-01-02')]
+ const plain=rankedRecommendations('Máslo',offers,[]);assert.equal(plain.best.priceCzk,22.9);assert.equal(plain.best.unitPriceCzk,91.6);assert.equal(plain.best.usesLoyalty,false);assert.equal(plain.alternative.priceCzk,19.9);assert.equal(plain.alternative.unitPriceCzk,79.6);assert.equal(plain.best.offer,plain.alternative.offer)
+ const member=rankedRecommendations('Máslo',offers,['albert']);assert.equal(member.best.priceCzk,19.9);assert.equal(member.best.usesLoyalty,true);assert.equal(member.best.offer.withoutPriceCzk,22.9);assert.equal(member.alternative,undefined)
+ assert.equal(rankedRecommendations('Máslo',offers,['lidl']).best.priceCzk,22.9)
+ assert.equal(rankedRecommendations('Arašídové máslo',offers,['albert']).best,undefined)
+})
+test('verified loyalty offer expiry and selected shops, regular base source unchanged',async()=>{
+ const {supplementalDeals,rankedRecommendations}=await import('./deals.ts');
+ assert.equal(rankedRecommendations('Máslo',supplementalDeals(['albert'],'2027-01-01'),['albert']).best,undefined)
+ assert.equal(rankedRecommendations('Máslo',supplementalDeals(['albert'],'2027-01-04'),['albert']).best,undefined)
+ assert.equal(rankedRecommendations('Máslo',supplementalDeals(['lidl'],'2027-01-02'),['albert']).best,undefined)
+ assert.equal(rankedRecommendations('Máslo',[deal],['albert']).best.priceCzk,22.9)
+})
+test('conditional card-only offer never silently represents unconditional checkout price',async()=>{
+ const {rankedRecommendations}=await import('./deals.ts'); const conditional={...deal,loyaltyRequired:true,priceCzk:19.9,unitPriceCzk:79.6}; const noCard=rankedRecommendations('Máslo',[conditional],[]);assert.equal(noCard.best,undefined);assert.equal(noCard.alternative.priceCzk,19.9)
+ const card=rankedRecommendations('Máslo',[conditional],['albert']);assert.equal(card.best.priceCzk,19.9);assert.equal(card.alternative,undefined)
+})
+test('bad fallback price is rejected and official store URL is narrowly permitted',()=>{
+ const bad={...deal,loyaltyRequired:true,withoutPriceCzk:10,withoutUnitPriceCzk:40};assert.deepEqual(activeDeals({...data,offers:[bad]},['albert'],today),[])
+ assert.equal(safeSource('https://www.albert.cz/nase-prodejny/supermarket-letovice-ceskobratrska'),true);assert.equal(safeSource('https://www.albert.cz.evil.example/nase-prodejny/'),false)
+})

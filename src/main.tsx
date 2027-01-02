@@ -477,7 +477,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
       <div className="item-main"><button className="check-row" role="checkbox" aria-checked={item.done} aria-label={[item.name,item.qty,isNew ? 'Nové' : ''].filter(Boolean).join(' · ')} onClick={()=>{action(patchItem(list.id,item.id,{done:!item.done}));navigator.vibrate?.(12)}}>
         <span className="checkbox" aria-hidden="true">{item.done?'✓':''}</span><span className="item-label"><span className="item-name">{item.name}</span>{item.qty && <span className="qty">{item.qty}</span>}{isNew && <span className="new-badge">Nové</span>}</span>
       </button>
-      {shopping&&!item.done&&<DealRecommendation name={item.name} offers={offers} enabled={dealPrefs.enabled&&dealPrefs.stores.length>0}/>}
+      {shopping&&!item.done&&<DealRecommendation name={item.name} offers={offers} enabled={dealPrefs.enabled&&dealPrefs.stores.length>0} loyaltyStores={dealPrefs.loyaltyStores}/>}
       </div>
       {index!==undefined && <button className="icon move" disabled={index===0} aria-label={`Posunout ${item.name} nahoru`} onClick={()=>action(moveItem(list.id,item,open[index-1]))}>↑</button>}
       <button className="icon item-options" aria-label={`Upravit ${item.name}`} onClick={()=>setEdit(item)}>⋮</button>

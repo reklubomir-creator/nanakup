@@ -86,3 +86,6 @@ Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import
 
 ### 0.9.35 – QR přímo v aplikaci
 - Srdíčko v Nastavení otevře dialog s dobrovolným QR příspěvkem uvnitř aplikace. Údaje z centrální veřejné stránky se načítají pouze po otevření, bez přihlašovacích údajů; odkaz na samostatnou stránku zůstává jako záloha.
+
+### 0.9.37 – věrnostní ceny
+Možnost vybrat věrnostní aplikace v Nastavení, ověřené ceny s aplikací i bez ní a správné řazení podle ceny pro konkrétního zákazníka. Podrobnosti viz DEALS.md.

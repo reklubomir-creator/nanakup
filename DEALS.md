@@ -7,3 +7,6 @@ Od 0.9.27 se cena zobrazuje přímo u nehotové nákupní položky a přepínač
 
 Od 0.9.28 se v seznamu vykresluje pouze reálná shoda s ověřenou platnou akcí. Ruční vyhledávání na Kupi.cz je v možnostech konkrétní nákupní položky; neodklikne ji ani nezmění její údaje.
 V 0.9.30 hledáme celá slova v názvech a zachováváme požadované varianty. Jednotlivě ověřené nabídky mléka z letáku Albert, 27.12.–3.1., str. 27 v digitálním letáku, mají vlastní přesnou platnost a zdroj. Nejde o kompletní datový feed.
+
+## Věrnostní ceny (0.9.37)
+Nastavení → Moje věrnostní aplikace umožní vybrat programy po jednotlivých řetězcích. Bez zvolené aplikace se cena s kartou nepovažuje za dostupnou, ale nižší ověřená podmíněná cena se zobrazí zvlášť. Pokud je zveřejněna cena bez aplikace, zahrne se do běžného porovnání; po zaškrtnutí programu se používá cena s aplikací a obě ceny jsou uvedeny. Barometr věrnostní ceny VýSLOVNĚ vylučuje. Podmíněné ceny doplňujeme pouze jednotlivě ověřené, s datem kontroly, platností, řetězcem/prodejnou a odkazem; žádný plošný sběr z aplikací ani automatické přihlašování. Aktuální ověření: Albert Letovice 2.–3. 1. 2027, máslo 250 g 19,90 Kč Můj Albert / 22,90 Kč bez; pomazánkové tradiční 150 g 24,90 / 28,90 na straně 21 supermarketového letáku. Nezaměňovat nejnižší cenu za 30 dní ani běžnou cenu s cenou v aplikaci.
