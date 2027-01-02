@@ -92,3 +92,6 @@ Možnost vybrat věrnostní aplikace v Nastavení, ověřené ceny s aplikací i
 
 ### 0.9.38 – oprava připojení widgetu
 - Scriptable v1.2 předává všechny HTTP hlavičky najednou; původní identita zůstává stejná. Při nepovedeném párování ukazuje pouze posledních pět znaků identifikátoru, nikoli přihlašovací údaje.
+
+### 0.9.39 – stránkování widgetu
+- Widget v1.3: střední velikost 3 položky, velká 5. Šipky procházejí celý seznam v obou směrech, číslo stránky a celkový počet zůstávají viditelné; výběr stránky se uchovává lokálně. Malý widget nadále otevírá celý seznam. Párování a oprávnění zůstávají beze změny.

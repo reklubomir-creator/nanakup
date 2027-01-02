@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: shopping-basket;
-// NaNákup widget v1.2 – dedicated scoped account, never Google credentials.
+// NaNákup widget v1.3 – dedicated scoped account, never Google credentials.
 const KEY = 'NaNakup.widget.v1';
 const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
 const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
@@ -43,6 +43,21 @@ async function readList(a){
   const items=result.filter(row=>row.document).map(row=>{const f=row.document.fields||{};return {id:row.document.name?.split('/').pop()||'',version:row.document.updateTime||'',name:f.name?.stringValue||'',qty:f.qty?.stringValue||'',rank:Number(f.rank?.integerValue??f.rank?.doubleValue??0)}}).filter(x=>x.name).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'cs'));
   return {id,label,canCheck,items,time:Date.now()};
 }
+const pageSize=family==='small'?1:family==='medium'?3:5;
+const PAGE_KEY=KEY+'.page.'+family;
+function pageCount(data){return Math.max(1,Math.ceil(data.items.length/pageSize))}
+function clampPage(data,p){return Math.min(pageCount(data)-1,Math.max(0,Number.isInteger(p)?p:0))}
+function getPage(data){
+  try{const p=Keychain.contains(PAGE_KEY)?JSON.parse(Keychain.get(PAGE_KEY)):null;return clampPage(data,p?.listId===data.id?p.index:0)}catch{return 0}
+}
+function setPage(data,index){try{Keychain.set(PAGE_KEY,JSON.stringify({listId:data.id,index:clampPage(data,index)}))}catch{}}
+function pageAction(data,index){return JSON.stringify(['page',data.id,family,index])}
+function handlePage(data,action){
+  let value;try{value=JSON.parse(action?.id)}catch{return false}
+  if(!Array.isArray(value)||value[0]!=='page')return false;
+  if(value.length===4&&value[1]===data.id&&value[2]===family&&Number.isInteger(value[3])&&family!=='small')setPage(data,value[3]);
+  return true; // Local navigation never writes to the shopping list.
+}
 function actionId(list,item){return JSON.stringify(['check',list.id,item.id,item.version]);}
 async function performCheck(account,data,action){
   if(!data.canCheck||typeof action?.id!=='string')return false;
@@ -69,17 +84,22 @@ function build(data,error){
   label(summary,data.label,12,colors.muted,true);summary.addSpacer(2);
   const counter=summary.addStack();counter.bottomAlignContent();label(counter,data.items.length,isSmall?34:32,colors.green,true);counter.addSpacer(5);label(counter,'zbývá',11,colors.muted);
   body.addSpacer(isMedium?9:4);const rows=body.addStack();rows.layoutVertically();
-  const max=isSmall?1:isMedium?3:5;
+  const pages=pageCount(data),page=isSmall?0:getPage(data);if(!isSmall)setPage(data,page);
   if(data.items.length===0){label(rows,'Všechno nakoupeno ✓',12,colors.green,true)}
-  else for(const i of data.items.slice(0,max)){const row=rows.addStack();row.centerAlignContent();if(data.canCheck&&i.id&&i.version&&typeof row.addButton==='function'&&!isSmall){row.addButton('✓',{id:actionId(data,i)});}else label(row,'○',12,colors.green,true);row.addSpacer(4);label(row,i.name,12);row.addSpacer();if(i.qty)label(row,i.qty,10,colors.muted);rows.addSpacer(2)}
-  w.addSpacer();const footer=w.addStack();footer.centerAlignContent();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();if(error==='CHECK_FAILED'){label(footer,'Nepodařilo se odškrtnout',9,'#a2294e',true);footer.addSpacer(3)}else if(!isSmall)label(footer,'Otevřít ↗',9,colors.muted,true);if(typeof footer.addRefreshButton==='function'&&!isSmall){footer.addSpacer(5);footer.addRefreshButton('↻')}return w;
+  else for(const i of data.items.slice(page*pageSize,(page+1)*pageSize)){const row=rows.addStack();row.centerAlignContent();if(data.canCheck&&i.id&&i.version&&typeof row.addButton==='function'&&!isSmall){row.addButton('✓',{id:actionId(data,i)});}else label(row,'○',12,colors.green,true);row.addSpacer(4);label(row,i.name,12);row.addSpacer();if(i.qty)label(row,i.qty,10,colors.muted);rows.addSpacer(2)}
+  w.addSpacer();const footer=w.addStack();footer.centerAlignContent();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();if(error==='CHECK_FAILED'){label(footer,'Nepodařilo se odškrtnout',9,'#a2294e',true);footer.addSpacer(3)}else if(!isSmall&&pages>1&&typeof footer.addButton==='function'){
+    footer.addButton('‹',{id:pageAction(data,(page+pages-1)%pages)});footer.addSpacer(4);
+    label(footer,(page+1)+'/'+pages,11,colors.muted,true);footer.addSpacer(4);
+    footer.addButton('›',{id:pageAction(data,(page+1)%pages)});
+  }else if(!isSmall)label(footer,'Otevřít ↗',9,colors.muted,true);
+  if(typeof footer.addRefreshButton==='function'&&!isSmall){footer.addSpacer(5);footer.addRefreshButton('↻')}return w;
 }
 let account=stored(),data=null,error='NOT_PAIRED';
 try{
   if(!account&&!config.runsInWidget)account=await createAccount();
   if(account){account=await renew(account);data=await readList(account);
     if(config.runsInWidget && typeof args!=='undefined' && args.widgetAction){
-      try{if(await performCheck(account,data,args.widgetAction))data=await readList(account)}
+      try{if(!handlePage(data,args.widgetAction)&&await performCheck(account,data,args.widgetAction))data=await readList(account)}
       catch{error='CHECK_FAILED';try{data=await readList(account)}catch{data=null}}
     }
   }
