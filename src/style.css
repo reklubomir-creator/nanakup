@@ -157,3 +157,5 @@ dialog small{display:block;color:var(--muted);margin-top:14px}
 .support-link span{font-size:22px;line-height:1;color:var(--danger)}
 .support-link:hover{text-decoration:underline}
 .support-link:focus-visible{outline:2px solid #9176ce;outline-offset:3px}
+
+.widget-link{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}.widget-link h3{font-size:16px}.widget-link form{display:grid;gap:8px}.widget-link p{color:var(--muted)}.widget-download{display:block;text-decoration:none;color:var(--ink);font-weight:650;border-radius:10px;padding:10px 12px;text-align:center}

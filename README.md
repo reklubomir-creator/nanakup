@@ -2,6 +2,15 @@
 
 České sdílené nákupní seznamy. React, TypeScript, Vite a Firebase.
 
+## Widget pro plochu iOS (0.9.36)
+
+- V Scriptable nainstalujte skript `public/nanakup-widget.js` jako NaNákup a spusťte; zkopírujte identifikátor zařízení.
+- NaNákup → vybraný seznam → ⋮ → Widget na iPhone → vložit identifikátor a připojit; znovu spusťte skript a přidejte widget Scriptable (doporučeno střední velikost).
+- Widget má samostatný anonymní Firebase účet a pouze čtecí oprávnění k nehotovým položkám jednoho vybraného seznamu. Nepředává mu hlavní přihlášení Google. Oprávnění může udělit a odebrat člen seznamu, při odchodu ze seznamu nebo archivaci automaticky zaniká; přístup je nepřenosný bez přihlášení daného zařízení. Skript ukládá jen svůj vlastní token do Keychain na zařízení. Nepotřebuje novou serverovou funkci. Aktualizaci řídí iOS; požadovaný interval 15 minut není garantován.
+- Nasazení v tomto pořadí: nejprve nasadit nové `firestore.rules`, ověřit, že aktuální běžné účty fungují; až potom zapnout Anonymous ve Firebase Authentication → Sign-in method. Pravidla vylučují anonymní účty z dosavadních oprávnění. Poté nasadit frontend. Žádné změny stávajících přihlášení ani seznamů, tarif se nemění.
+- `node --test src/widget-script.test.mjs` ověřuje skript s podvrženým Scriptable a Firebase bez přístupu k produkci. `tests/widget-rules.test.mjs` je integrační test pro Firebase Emulator Suite s demoprojektem `demo-nanakup-widget` a knihovnou `@firebase/rules-unit-testing`; bez reálných účtů a seznamů.
+
+
 `npm ci` a `npm run dev` spustí místní verzi na cestě /nanakup/. `npm run build` vytvoří produkční soubory v dist.
 
 Pro nasazení zapni Pages se zdrojem GitHub Actions. Ve Firebase zapni Google Authentication, přidej autorizovanou doménu reklubomir-creator.github.io a nasaď firestore.rules. Webový Firebase config patří do src/firebase-config.ts.

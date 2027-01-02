@@ -1,7 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signed() { return request.auth != null; }
+    function signed() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function widgetAccount() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
     function me() { return request.auth.uid; }
     function pathFor(id) { return /databases/$(database)/documents/lists/$(id); }
     function inviteFor(code) { return /databases/$(database)/documents/invites/$(code); }
@@ -13,6 +14,16 @@ service cloud.firestore {
     }
     function member(data) { return signed() && me() in data.memberIds; }
     function owner(data) { return signed() && data.owner == me(); }
+    function widgetPath(uid) { return /databases/$(database)/documents/widgetLinks/$(uid); }
+    function liveWidgetGrant(grant) {
+      let list = get(pathFor(grant.listId)).data;
+      return !list.archived && grant.grantor in list.memberIds;
+    }
+    function widgetFor(id) {
+      return widgetAccount() && exists(widgetPath(me()))
+        && get(widgetPath(me())).data.listId == id
+        && liveWidgetGrant(get(widgetPath(me())).data);
+    }
     function short(s,n) { return s is string && s.size() <= n; }
     function name(s) { return short(s,120) && s.size() > 0; }
     match /lists/{id} {
@@ -95,6 +106,7 @@ service cloud.firestore {
             && data.done is bool && data.rank is number;
         }
         allow read, delete: if active();
+        allow read: if widgetFor(id) && resource.data.done == false;
         allow create: if active() && valid(request.resource.data) && request.resource.data.author == me();
         allow update: if active() && valid(request.resource.data) && request.resource.data.author == resource.data.author;
       }
@@ -141,6 +153,20 @@ service cloud.firestore {
           && short(request.resource.data.category,80)
           && (!('count' in request.resource.data) || request.resource.data.count is int);
       }
+    }
+    // A widget is a separate, read-only anonymous account, never a list member.
+    match /widgetLinks/{widgetId} {
+      allow get: if (widgetAccount() && widgetId == me() && liveWidgetGrant(resource.data))
+        || (signed() && resource.data.grantor == me());
+      allow list: if signed() && resource.data.grantor == me();
+      allow create: if signed() && widgetId.matches('[A-Za-z0-9]{28}')
+        && request.resource.data.keys().hasOnly(['listId','label','grantor','createdAt'])
+        && request.resource.data.grantor == me()
+        && name(request.resource.data.listId) && name(request.resource.data.label)
+        && request.resource.data.createdAt == request.time
+        && liveWidgetGrant(request.resource.data)
+        && request.resource.data.label == get(pathFor(request.resource.data.listId)).data.name;
+      allow delete: if signed() && resource.data.grantor == me();
     }
     match /pushDevices/{id} {
       function validDevice(data) {

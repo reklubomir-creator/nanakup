@@ -1,0 +1,71 @@
+// Variables used by Scriptable.
+// icon-color: deep-purple; icon-glyph: shopping-basket;
+// NaNákup widget v1.0 – dedicated read-only account, never Google credentials.
+const KEY = 'NaNakup.widget.v1';
+const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
+const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
+const WEB = 'https://nanakup.lubarek.cz/';
+const colors = {ink:'#29234c', paper:'#fffdf8', muted:'#635e71', accent:'#f3c66a', green:'#26754a'};
+const family = config.widgetFamily || 'medium';
+function stored(){try{return Keychain.contains(KEY)?JSON.parse(Keychain.get(KEY)):null}catch{return null}}
+function saveAccount(a){Keychain.set(KEY,JSON.stringify(a))}
+async function request(url,method='GET',body=null,token=null,contentType='application/json'){
+  const r=new Request(url);r.method=method;r.timeoutInterval=15;r.headers={Accept:'application/json'};
+  if(token)r.headers.Authorization='Bearer '+token;
+  if(body!==null){r.headers['Content-Type']=contentType;r.body=contentType==='application/json'?JSON.stringify(body):body}
+  let value;
+  try{value=await r.loadJSON()}catch(e){if(!r.response?.statusCode)throw new Error('OFFLINE');throw new Error('HTTP_'+r.response.statusCode)}
+  if(r.response?.statusCode>=400 || value?.error)throw new Error(value?.error?.message || 'HTTP_'+r.response.statusCode);
+  return value;
+}
+async function createAccount(){
+  const a=await request('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+API_KEY,'POST',{returnSecureToken:true});
+  if(!a.localId||!a.refreshToken||!a.idToken)throw new Error('ACCOUNT');
+  const account={uid:a.localId,refresh:a.refreshToken,id:a.idToken,expires:Date.now()+Number(a.expiresIn)*1000};saveAccount(account);return account;
+}
+async function renew(account){
+  if(account.id&&account.expires>Date.now()+120000)return account;
+  const a=await request('https://securetoken.googleapis.com/v1/token?key='+API_KEY,'POST','grant_type=refresh_token&refresh_token='+encodeURIComponent(account.refresh),null,'application/x-www-form-urlencoded');
+  if(a.user_id!==account.uid||!a.refresh_token||!a.id_token)throw new Error('ACCOUNT_CHANGED');
+  const next={uid:account.uid,refresh:a.refresh_token,id:a.id_token,expires:Date.now()+Number(a.expires_in)*1000};saveAccount(next);return next;
+}
+async function readList(a){
+  let grant;
+  try{grant=await request(BASE+'/widgetLinks/'+encodeURIComponent(a.uid),'GET',null,a.id)}catch(e){if(/PERMISSION_DENIED|Missing or insufficient permissions|HTTP_403|HTTP_404|NOT_FOUND/i.test(e.message))throw new Error('NOT_PAIRED');throw e}
+  const id=grant.fields?.listId?.stringValue, label=grant.fields?.label?.stringValue;
+  if(!id||!label)throw new Error('NOT_PAIRED');
+  const result=await request(BASE+'/lists/'+encodeURIComponent(id)+':runQuery','POST',{structuredQuery:{from:[{collectionId:'items'}],where:{fieldFilter:{field:{fieldPath:'done'},op:'EQUAL',value:{booleanValue:false}}},select:{fields:[{fieldPath:'name'},{fieldPath:'qty'},{fieldPath:'rank'}]}}},a.id);
+  if(!Array.isArray(result))throw new Error('BAD_DATA');
+  const items=result.filter(row=>row.document).map(row=>{const f=row.document.fields||{};return {name:f.name?.stringValue||'',qty:f.qty?.stringValue||'',rank:Number(f.rank?.integerValue??f.rank?.doubleValue??0)}}).filter(x=>x.name).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'cs'));
+  return {id,label,items,time:Date.now()};
+}
+function label(stack,str,size,color=colors.ink,bold=false){const t=stack.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size);t.textColor=new Color(color);t.lineLimit=1;t.minimumScaleFactor=.65;return t}
+function build(data,error){
+  const w=new ListWidget();w.backgroundColor=new Color(colors.paper);w.setPadding(13,14,12,14);w.refreshAfterDate=new Date(Date.now()+15*60*1000);w.url=WEB;
+  const head=w.addStack();head.centerAlignContent();const mark=head.addStack();mark.backgroundColor=new Color(colors.accent);mark.cornerRadius=7;mark.setPadding(3,5,3,5);label(mark,'✓',13,colors.ink,true);head.addSpacer(6);label(head,'NaNákup',14,colors.ink,true);head.addSpacer();
+  w.addSpacer(7);
+  if(!data){label(w,error==='NOT_PAIRED'?'Připoj widget':'Načtení se nezdařilo',15,colors.ink,true);w.addSpacer(5);const t=label(w,error==='NOT_PAIRED'?'Spusť skript v Scriptable.':'Zkontroluj připojení.',12,colors.muted);t.lineLimit=2;w.addSpacer();return w}
+  w.url=WEB+'?seznam='+encodeURIComponent(data.id);
+  label(w,data.label,13,colors.muted,true);w.addSpacer(3);
+  const row=w.addStack();row.bottomAlignContent();label(row,data.items.length,family==='small'?34:32,colors.green,true);row.addSpacer(6);label(row,'zbývá',12,colors.muted);row.addSpacer();
+  const max=family==='small'?1:family==='large'?7:2;
+  if(data.items.length===0){w.addSpacer(4);label(w,'Všechno nakoupeno ✓',12,colors.green,true)}
+  else for(const i of data.items.slice(0,max)){w.addSpacer(3);const item=w.addStack();label(item,'○',12,colors.green,true);item.addSpacer(5);label(item,i.name,12);item.addSpacer();if(i.qty)label(item,i.qty,11,colors.muted)}
+  w.addSpacer();const footer=w.addStack();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();label(footer,'Otevřít ↗',9,colors.muted,true);return w;
+}
+let account=stored(),data=null,error='NOT_PAIRED';
+try{
+  if(!account&&!config.runsInWidget)account=await createAccount();
+  if(account){account=await renew(account);data=await readList(account)}
+}catch(e){error=e.message==='NOT_PAIRED'?'NOT_PAIRED':e.message;}
+if(!config.runsInWidget&&!data){
+  const dialog=new Alert();dialog.title='NaNákup – widget';
+  if(account&&error==='NOT_PAIRED'){
+    dialog.message='Zkopíruj kód a vlož ho v NaNákup → vybraný seznam → ⋮ → Widget na iPhone. Pak spusť tento skript znovu.';
+    dialog.addAction('Zkopírovat kód');dialog.addCancelAction('Později');if((await dialog.presentAlert())===0)Pasteboard.copyString(account.uid);
+  }else if(!account&&/OPERATION_NOT_ALLOWED/.test(error)) {dialog.message='Widget zatím není aktivovaný na serveru NaNákup.';dialog.addAction('OK');await dialog.presentAlert()}
+  else {dialog.message='Připojení se nepodařilo. Zkus to později.';dialog.addAction('OK');await dialog.presentAlert()}
+}
+const widget=build(data,error);
+if(config.runsInWidget){Script.setWidget(widget)}else if(data){await widget.presentMedium()}
+Script.complete();

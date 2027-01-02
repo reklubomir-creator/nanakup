@@ -10,6 +10,7 @@ import { updateAppBadge } from './app-badge.js'
 import { registerPush, unregisterPush, storedDevice, changePushPreference, type PushDevice } from './push-device'
 import { pushConfigured } from './push-config'
 import {version} from '../package.json'
+import {WidgetLink} from './widget-link'
 import {PdfImportForm} from './pdf-import-form'
 import {DealSettings,DealRecommendation,useDealPreferences,useDealOffers} from './deals-panel'
 import {searchDealsUrl,type DealPrefs} from './deals'
@@ -573,6 +574,7 @@ function ShoppingList({list,sharedLists,user,online,fail,notify,pushDevice,setPu
           onChange={()=>void toggleListPush('badgeExcluded')}/>
         Počítat položky tohoto seznamu do odznaku
       </label>}
+      <WidgetLink list={list} uid={user.uid} online={online}/>
       <button className="secondary" onClick={exportList}>Exportovat jako text</button>
       <button className="secondary" onClick={()=>{notify('');setPanel('pdf')}}>Importovat položky</button>
       <label>Typ seznamu<select aria-label="Typ seznamu" value={listType} disabled={!owner} onChange={event=>action(patchList(list.id,{type:event.target.value as ListType}))}>{listTypes.map(type=><option key={type} value={type}>{listTypeLabels[type].label}</option>)}</select></label>
