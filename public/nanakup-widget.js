@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: shopping-basket;
-// NaNákup widget v1.1 – dedicated scoped account, never Google credentials.
+// NaNákup widget v1.2 – dedicated scoped account, never Google credentials.
 const KEY = 'NaNakup.widget.v1';
 const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
 const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
@@ -10,9 +10,13 @@ const family = config.widgetFamily || 'medium';
 function stored(){try{return Keychain.contains(KEY)?JSON.parse(Keychain.get(KEY)):null}catch{return null}}
 function saveAccount(a){Keychain.set(KEY,JSON.stringify(a))}
 async function request(url,method='GET',body=null,token=null,contentType='application/json'){
-  const r=new Request(url);r.method=method;r.timeoutInterval=15;r.headers={Accept:'application/json'};
-  if(token)r.headers.Authorization='Bearer '+token;
-  if(body!==null){r.headers['Content-Type']=contentType;r.body=contentType==='application/json'?JSON.stringify(body):body}
+  const r=new Request(url);r.method=method;r.timeoutInterval=15;
+  // Scriptable bridges Request properties to native objects. Assign headers as one
+  // whole dictionary rather than mutating a potentially detached getter result.
+  const headers={Accept:'application/json'};
+  if(token)headers.Authorization='Bearer '+String(token);
+  if(body!==null){headers['Content-Type']=contentType;r.body=contentType==='application/json'?JSON.stringify(body):body}
+  r.headers=headers;
   let value;
   try{value=await r.loadJSON()}catch(e){if(!r.response?.statusCode)throw new Error('OFFLINE');throw new Error('HTTP_'+r.response.statusCode)}
   if(r.response?.statusCode>=400 || value?.error)throw new Error(value?.error?.message || 'HTTP_'+r.response.statusCode);
@@ -83,10 +87,10 @@ try{
 if(!config.runsInWidget&&!data){
   const dialog=new Alert();dialog.title='NaNákup – widget';
   if(account&&error==='NOT_PAIRED'){
-    dialog.message='Zkopíruj kód a vlož ho v NaNákup → vybraný seznam → ⋮ → Widget na iPhone. Pak spusť tento skript znovu.';
+    dialog.message='Zařízení • '+account.uid.slice(-5)+'\nPřipojení zatím nebylo rozpoznáno. Zkopíruj kód a vlož ho v NaNákup → vybraný seznam → ⋮ → Widget na iPhone. Jestli je stejná koncovka už připojena, pošli snímek této zprávy.';
     dialog.addAction('Zkopírovat kód');dialog.addCancelAction('Později');if((await dialog.presentAlert())===0)Pasteboard.copyString(account.uid);
   }else if(!account&&/OPERATION_NOT_ALLOWED/.test(error)) {dialog.message='Widget zatím není aktivovaný na serveru NaNákup.';dialog.addAction('OK');await dialog.presentAlert()}
-  else {dialog.message='Připojení se nepodařilo. Zkus to později.';dialog.addAction('OK');await dialog.presentAlert()}
+  else {dialog.message='Připojení se nepodařilo. '+(account?'Zařízení • '+account.uid.slice(-5)+'\n':'')+'Zkus to později.';dialog.addAction('OK');await dialog.presentAlert()}
 }
 const widget=build(data,error);
 if(config.runsInWidget){Script.setWidget(widget)}else if(data){await widget.presentMedium()}

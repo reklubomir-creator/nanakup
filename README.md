@@ -89,3 +89,6 @@ Tlačítko Import je vedle Sdílet v záhlaví seznamu. Otevírá stejný import
 
 ### 0.9.37 – věrnostní ceny
 Možnost vybrat věrnostní aplikace v Nastavení, ověřené ceny s aplikací i bez ní a správné řazení podle ceny pro konkrétního zákazníka. Podrobnosti viz DEALS.md.
+
+### 0.9.38 – oprava připojení widgetu
+- Scriptable v1.2 předává všechny HTTP hlavičky najednou; původní identita zůstává stejná. Při nepovedeném párování ukazuje pouze posledních pět znaků identifikátoru, nikoli přihlašovací údaje.
