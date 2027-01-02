@@ -98,3 +98,6 @@ Možnost vybrat věrnostní aplikace v Nastavení, ověřené ceny s aplikací i
 
 ### 0.9.40 – dva sloupce velkého widgetu
 - Widget v1.4: velká velikost má dva sloupce po pěti položkách, kompaktní záhlaví, delší názvy a množství ve dvou řádcích. Střední a malá velikost jsou beze změny.
+
+### 0.9.41 – kompaktní iOS vzhled widgetu
+- Widget v1.5: velká velikost má název seznamu vedle NaNákup, čas a počet položek dole. Dva sloupce po osmi položkách díky klepání na celý zaoblený řádek; při chybějící podpoře setAction zůstává pět řádků s původními tlačítky. Adaptivní barvy, symbol s fajfkou pro tónovaný režim, stránkování a párování zůstávají.

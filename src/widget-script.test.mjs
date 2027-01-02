@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../public/nanakup-widget.js',import.meta.url),'utf8');
 const a={uid:'a'.repeat(28),refresh:'refresh-fixture',id:'id-fixture',expires:Date.now()+3600000};
-async function run({account=a,denied=false,items=true,family='medium',background=true,canCheck=false,action=null,failCommit=false,extraItems=0,pageState=null}={}){
+async function run({account=a,denied=false,items=true,family='medium',background=true,canCheck=false,action=null,failCommit=false,extraItems=0,pageState=null,stackActions=true}={}){
  const calls=[],texts=[];let widget,copied,preview,checked=false;const actions=[];
  class Stack{addStack(){return new Stack()}addSpacer(){}centerAlignContent(){}layoutVertically(){}layoutHorizontally(){}bottomAlignContent(){}setPadding(){}addButton(t,o){texts.push(t);actions.push(o.id)}addRefreshButton(){} addText(t){texts.push(t);return {}}}
+ if(stackActions)Stack.prototype.setAction=function(title,o){actions.push(o.id)};
  class Request{constructor(url){this.url=url;this._headers={}}get headers(){return {...this._headers}}set headers(value){this._headers={...value}}async loadJSON(){calls.push({url:this.url,method:this.method,body:this.body,headers:this.headers});this.response={statusCode:200};if(this.url.includes('accounts:signUp'))return{localId:a.uid,refreshToken:a.refresh,idToken:a.id,expiresIn:'3600'};if(this.url.includes('securetoken'))return{user_id:a.uid,refresh_token:a.refresh,id_token:a.id,expires_in:3600};if(this.url.includes('/widgetLinks/')){if(denied||this.headers.Authorization!=='Bearer '+a.id){this.response.statusCode=403;return{error:{message:'Missing or insufficient permissions.'}}}return{fields:{listId:{stringValue:'example-list'},label:{stringValue:'Běžný nákup'},canCheck:{booleanValue:canCheck}}}};if(this.url.includes(':commit')){if(failCommit){this.response.statusCode=409;return {error:{message:'conflict'}}}checked=true;return {writeResults:[{}]}};if(this.url.includes(':runQuery'))return items?[...(checked?[]:[{document:{name:'projects/demo/databases/(default)/documents/lists/example-list/items/milk',updateTime:'2027-01-02T09:00:00Z',fields:{name:{stringValue:'Mléko'},qty:{stringValue:'2 l'},rank:{integerValue:'1'}}}}]),{document:{name:'projects/demo/databases/(default)/documents/lists/example-list/items/bread',updateTime:'2027-01-02T09:00:00Z',fields:{name:{stringValue:'Chléb'},qty:{stringValue:'1 ks'},rank:{integerValue:'0'}}}},...Array.from({length:extraItems},(_,i)=>({document:{name:'projects/demo/databases/(default)/documents/lists/example-list/items/extra'+i,updateTime:'2027-01-02T09:00:00Z',fields:{name:{stringValue:'Položka '+i},rank:{integerValue:String(i+2)}}}}))]:[{readTime:'...'}];throw Error('unexpected URL')}}
  const keychain=new Map();if(pageState)keychain.set('NaNakup.widget.v1.page.'+family,JSON.stringify(pageState));if(account)keychain.set('NaNakup.widget.v1',JSON.stringify(account));
  class Alert{addAction(){}addCancelAction(){}async presentAlert(){return 0}}
@@ -28,14 +29,22 @@ test('read-only widget never writes even on a forged action',async()=>{const r=a
 test('stale versions or other list do not write',async()=>{for(const id of [JSON.stringify(['check','different-list','milk','2027-01-02T09:00:00Z']),JSON.stringify(['check','example-list','milk','2026-01-02T09:00:00Z'])]){const r=await run({canCheck:true,action:{id}});assert(!r.calls.some(c=>c.url.endsWith(':commit')))}});
 test('failed write does not hide the item or change count',async()=>{const r=await run({canCheck:true,action:checkAction,failCommit:true});assert(r.texts.includes('Mléko'));assert(r.texts.includes('2'));assert(r.texts.includes('Nepodařilo se odškrtnout'))});
 
-test('large widget uses two columns of five and four pages for 38 items',async()=>{
- const r=await run({family:'large',extraItems:36,canCheck:true});assert(r.texts.includes('1/4'));assert(r.texts.includes('38'));assert(r.texts.includes('Položka 7'));assert(!r.texts.includes('Položka 8'));
- assert.equal(r.actions.filter(x=>JSON.parse(x)[0]==='check').length,10);
- assert(r.texts.includes('Mléko · 2 l'));assert(r.texts.includes('Chléb · 1 ks'));
+test('large widget fits 16 items and 3 pages for 38 items with stack actions',async()=>{
+ const r=await run({family:'large',extraItems:36,canCheck:true});assert(r.texts.includes('1/3'));assert(r.texts.includes('38'));assert(r.texts.includes('Položka 13'));assert(!r.texts.includes('Položka 14'));
+ assert.equal(r.actions.filter(x=>JSON.parse(x)[0]==='check').length,16);assert(r.texts.includes('□'));
+ assert(r.texts.indexOf('Běžný nákup')<r.texts.indexOf('Mléko · 2 l'));assert(r.texts.indexOf('38')>r.texts.indexOf('Mléko · 2 l'));
  const next=JSON.stringify(['page','example-list','large',1]);assert(r.actions.includes(next));
- const r2=await run({family:'large',extraItems:36,canCheck:true,action:{id:next}});assert(r2.texts.includes('2/4'));assert(!r2.texts.includes('Mléko · 2 l'));assert(r2.texts.includes('Položka 8'));assert(r2.texts.includes('Položka 17'));assert.equal(r2.calls.length,2);
- const r3=await run({family:'large',extraItems:36,pageState:r2.pageState});assert(r3.texts.includes('2/4'));
- const r4=await run({family:'large',extraItems:36,canCheck:true,action:{id:JSON.stringify(['page','example-list','large',3])}});assert(r4.texts.includes('4/4'));assert(r4.texts.includes('Položka 35'));assert.equal(r4.actions.filter(x=>JSON.parse(x)[0]==='check').length,8);assert(r4.actions.includes(JSON.stringify(['page','example-list','large',0])));
+ const r2=await run({family:'large',extraItems:36,canCheck:true,action:{id:next}});assert(r2.texts.includes('2/3'));assert(!r2.texts.includes('Mléko · 2 l'));assert(r2.texts.includes('Položka 14'));assert(r2.texts.includes('Položka 29'));assert.equal(r2.calls.length,2);
+ const r3=await run({family:'large',extraItems:36,pageState:r2.pageState});assert(r3.texts.includes('2/3'));
+ const r4=await run({family:'large',extraItems:36,canCheck:true,action:{id:JSON.stringify(['page','example-list','large',2])}});assert(r4.texts.includes('3/3'));assert(r4.texts.includes('Položka 35'));assert.equal(r4.actions.filter(x=>JSON.parse(x)[0]==='check').length,6);assert(r4.actions.includes(JSON.stringify(['page','example-list','large',0])));
+});
+test('large widget fallback preserves native buttons and 10 items',async()=>{
+ const r=await run({family:'large',extraItems:36,canCheck:true,stackActions:false});assert(r.texts.includes('1/4'));assert.equal(r.actions.filter(x=>JSON.parse(x)[0]==='check').length,10);
+});
+test('compact row action still updates only done and refresh remains read-only',async()=>{
+ const r=await run({family:'large',extraItems:30,canCheck:true,action:checkAction});assert(r.calls.some(x=>x.url.endsWith(':commit')));assert(!r.texts.includes('Mléko · 2 l'));
+ const q=await run({family:'large',extraItems:30,canCheck:true,action:{id:JSON.stringify(['refresh','example-list'])}});assert.equal(q.calls.length,2);
+ const ro=await run({family:'large',extraItems:30,canCheck:false});assert.equal(ro.actions.filter(x=>JSON.parse(x)[0]==='check').length,0);
 });
 test('read-only page navigation works without a write and clamps after list shrinks',async()=>{
  const r=await run({extraItems:5,action:{id:JSON.stringify(['page','example-list','medium',2])}});

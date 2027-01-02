@@ -1,11 +1,15 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: shopping-basket;
-// NaNákup widget v1.4 – dedicated scoped account, never Google credentials.
+// NaNákup widget v1.5 – dedicated scoped account, never Google credentials.
 const KEY = 'NaNakup.widget.v1';
 const API_KEY = 'AIzaSyD6oymOGCwCPiMPyNVgJc3S6x6pwb89kA8'; // public Firebase client ID
 const BASE = 'https://firestore.googleapis.com/v1/projects/nanakup-eab4d/databases/(default)/documents';
 const WEB = 'https://nanakup.lubarek.cz/';
-const colors = {ink:'#29234c', paper:'#fffdf8', muted:'#635e71', accent:'#f3c66a', green:'#26754a'};
+function adaptive(light,dark,opacity=1){
+  const l=new Color(light,opacity),d=new Color(dark,opacity);
+  return typeof Color.dynamic==='function'?Color.dynamic(l,d):l;
+}
+const colors = {ink:adaptive('#1c1c1e','#f2f2f7'),paper:adaptive('#f2f2f7','#1c1c1e'),muted:adaptive('#636366','#aeaeb2'),accent:adaptive('#987000','#f3c66a'),green:adaptive('#248a3d','#81d994'),row:adaptive('#8e8e93','#ebebf5',.09),border:adaptive('#8e8e93','#ebebf5',.17)};
 const family = config.widgetFamily || 'medium';
 function stored(){try{return Keychain.contains(KEY)?JSON.parse(Keychain.get(KEY)):null}catch{return null}}
 function saveAccount(a){Keychain.set(KEY,JSON.stringify(a))}
@@ -44,7 +48,10 @@ async function readList(a){
   return {id,label,canCheck,items,time:Date.now()};
 }
 const isLarge=family==='large';
-const pageSize=family==='small'?1:family==='medium'?3:isLarge?10:5;
+// Stack actions allow small native-looking checkboxes without the large system buttons.
+const compactLarge=isLarge&&typeof(new ListWidget().addStack()).setAction==='function';
+const largeRows=compactLarge?8:5;
+const pageSize=family==='small'?1:family==='medium'?3:isLarge?largeRows*2:5;
 const PAGE_KEY=KEY+'.page.'+family;
 function pageCount(data){return Math.max(1,Math.ceil(data.items.length/pageSize))}
 function clampPage(data,p){return Math.min(pageCount(data)-1,Math.max(0,Number.isInteger(p)?p:0))}
@@ -71,16 +78,35 @@ async function performCheck(account,data,action){
   await request(BASE+':commit','POST',{writes:[{update:{name:doc,fields:{done:{booleanValue:true}}},updateMask:{fieldPaths:['done']},currentDocument:{updateTime:item.version}}]},account.id);
   return true;
 }
-function label(stack,str,size,color=colors.ink,bold=false){const t=stack.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size);t.textColor=new Color(color);t.lineLimit=1;t.minimumScaleFactor=.65;return t}
+function label(stack,str,size,color=colors.ink,bold=false){const t=stack.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size);t.textColor=typeof color==="string"?new Color(color):color;t.lineLimit=1;t.minimumScaleFactor=.65;return t}
 function largeColumnWidth(){
   let width=375;
   try{const screen=Device.screenSize();width=Device.isPad()?350:Math.min(screen.width,screen.height)}catch{}
   return Math.max(108,Math.min(155,Math.floor((width-86)/2)));
 }
+function icon(stack){
+  try{
+    const sf=SFSymbol.named('checkmark.square.fill');sf.applyFont(Font.boldSystemFont(17));
+    const i=stack.addImage(sf.image);i.imageSize=new Size(17,17);i.tintColor=colors.accent;
+  }catch{label(stack,'✓',16,colors.accent,true)}
+}
+function capsule(stack,title,actionId,accessibility){
+  if(compactLarge&&typeof stack.setAction==='function'){
+    const c=stack.addStack();c.centerAlignContent();c.setPadding(3,8,3,8);c.cornerRadius=9;c.backgroundColor=colors.row;
+    label(c,title,15,colors.ink,true);c.setAction(accessibility,{id:actionId});
+  }else if(typeof stack.addButton==='function')stack.addButton(title,{id:actionId});
+}
 function itemControl(row,data,i,isSmall,compact=false){
   row.centerAlignContent();
-  if(data.canCheck&&i.id&&i.version&&typeof row.addButton==='function'&&!isSmall){row.addButton('✓',{id:actionId(data,i)})}else label(row,'○',12,colors.green,true);
-  row.addSpacer(compact?3:4);
+  const checkable=data.canCheck&&i.id&&i.version&&!isSmall;
+  if(compactLarge&&compact){
+    row.cornerRadius=8;row.backgroundColor=colors.row;row.borderColor=colors.border;row.borderWidth=.5;row.setPadding(2,5,2,5);
+    label(row,checkable?'□':'·',15,colors.green,true);row.addSpacer(4);
+    if(checkable)row.setAction('Odškrtnout '+i.name,{id:actionId(data,i)});
+  }else{
+    if(checkable&&typeof row.addButton==='function'){row.addButton('✓',{id:actionId(data,i)})}else label(row,'○',12,colors.green,true);
+    row.addSpacer(compact?3:4);
+  }
   if(compact){
     const t=label(row,i.qty?i.name+' · '+i.qty:i.name,11,colors.ink);t.lineLimit=2;t.minimumScaleFactor=.78;
     row.addSpacer();
@@ -89,40 +115,48 @@ function itemControl(row,data,i,isSmall,compact=false){
   }
 }
 function build(data,error){
-  const w=new ListWidget();w.backgroundColor=new Color(colors.paper);w.setPadding(13,14,12,14);w.refreshAfterDate=new Date(Date.now()+15*60*1000);w.url=WEB;
-  const head=w.addStack();head.centerAlignContent();const mark=head.addStack();mark.backgroundColor=new Color(colors.accent);mark.cornerRadius=7;mark.setPadding(3,5,3,5);label(mark,'✓',13,colors.ink,true);head.addSpacer(6);label(head,'NaNákup',14,colors.ink,true);head.addSpacer();
-  w.addSpacer(7);
+  const w=new ListWidget();w.backgroundColor=colors.paper;w.setPadding(isLarge?11:13,14,isLarge?10:12,14);w.refreshAfterDate=new Date(Date.now()+15*60*1000);w.url=WEB;
+  const head=w.addStack();head.centerAlignContent();icon(head);head.addSpacer(5);label(head,'NaNákup',14,colors.ink,true);
+  if(isLarge&&data){head.addSpacer(7);label(head,'·',12,colors.muted,true);head.addSpacer(5);label(head,data.label,12,colors.muted,true)}
+  head.addSpacer();w.addSpacer(isLarge?6:7);
   if(!data){label(w,error==='NOT_PAIRED'?'Připoj widget':'Načtení se nezdařilo',15,colors.ink,true);w.addSpacer(5);const t=label(w,error==='NOT_PAIRED'?'Spusť skript v Scriptable.':'Zkontroluj připojení.',12,colors.muted);t.lineLimit=2;w.addSpacer();return w}
   w.url=WEB+'?seznam='+encodeURIComponent(data.id);
   const isSmall=family==='small', isMedium=family==='medium';
   const body=w.addStack(); if(isMedium)body.centerAlignContent();else body.layoutVertically();
-  const summary=body.addStack();if(isLarge){summary.layoutHorizontally();summary.centerAlignContent()}else summary.layoutVertically();
-  if(isMedium)summary.size=new Size(104,0);
-  label(summary,data.label,12,colors.muted,true);if(isLarge)summary.addSpacer();else summary.addSpacer(2);
-  const counter=summary.addStack();counter.bottomAlignContent();label(counter,data.items.length,isSmall?34:isLarge?24:32,colors.green,true);counter.addSpacer(5);label(counter,'zbývá',11,colors.muted);
-  body.addSpacer(isMedium?9:4);const rows=body.addStack();rows.layoutVertically();
+  if(!isLarge){
+    const summary=body.addStack();summary.layoutVertically();if(isMedium)summary.size=new Size(104,0);
+    label(summary,data.label,12,colors.muted,true);summary.addSpacer(2);
+    const counter=summary.addStack();counter.bottomAlignContent();label(counter,data.items.length,isSmall?34:32,colors.green,true);counter.addSpacer(5);label(counter,'zbývá',11,colors.muted);
+    body.addSpacer(isMedium?9:4);
+  }
+  const rows=body.addStack();rows.layoutVertically();
   const pages=pageCount(data),page=isSmall?0:getPage(data);if(!isSmall)setPage(data,page);
   if(data.items.length===0){label(rows,'Všechno nakoupeno ✓',12,colors.green,true)}
   else {
     const visible=data.items.slice(page*pageSize,(page+1)*pageSize);
     if(isLarge){
       const width=largeColumnWidth();
-      for(let i=0;i<Math.min(5,visible.length);i++){
+      for(let i=0;i<Math.min(largeRows,visible.length);i++){
         const pair=rows.addStack();pair.layoutHorizontally();pair.centerAlignContent();
-        const left=pair.addStack();left.size=new Size(width,0);itemControl(left,data,visible[i],false,true);
+        const left=pair.addStack();left.size=new Size(width,compactLarge?27:0);itemControl(left,data,visible[i],false,true);
         pair.addSpacer(8);
-        const right=pair.addStack();right.size=new Size(width,0);
-        if(visible[i+5])itemControl(right,data,visible[i+5],false,true);else right.addSpacer();
+        const right=pair.addStack();right.size=new Size(width,compactLarge?27:0);
+        if(visible[i+largeRows])itemControl(right,data,visible[i+largeRows],false,true);else right.addSpacer();
         rows.addSpacer(2);
       }
     }else for(const i of visible){itemControl(rows.addStack(),data,i,isSmall);rows.addSpacer(2)}
   }
-  w.addSpacer();const footer=w.addStack();footer.centerAlignContent();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);footer.addSpacer();if(error==='CHECK_FAILED'){label(footer,'Nepodařilo se odškrtnout',9,'#a2294e',true);footer.addSpacer(3)}else if(!isSmall&&pages>1&&typeof footer.addButton==='function'){
-    footer.addButton('‹',{id:pageAction(data,(page+pages-1)%pages)});footer.addSpacer(4);
+  w.addSpacer();const footer=w.addStack();footer.centerAlignContent();label(footer,new Date(data.time).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}),9,colors.muted);
+  if(isLarge){footer.addSpacer(6);label(footer,data.items.length,12,colors.green,true);footer.addSpacer(3);label(footer,'zbývá',9,colors.muted)}
+  footer.addSpacer();
+  if(error==='CHECK_FAILED'){label(footer,'Nepodařilo se odškrtnout',9,'#a2294e',true);footer.addSpacer(3)}
+  else if(!isSmall&&pages>1&&(typeof footer.addButton==='function'||compactLarge)){
+    capsule(footer,'‹',pageAction(data,(page+pages-1)%pages),'Předchozí stránka');footer.addSpacer(4);
     label(footer,(page+1)+'/'+pages,11,colors.muted,true);footer.addSpacer(4);
-    footer.addButton('›',{id:pageAction(data,(page+1)%pages)});
+    capsule(footer,'›',pageAction(data,(page+1)%pages),'Další stránka');
   }else if(!isSmall)label(footer,'Otevřít ↗',9,colors.muted,true);
-  if(typeof footer.addRefreshButton==='function'&&!isSmall){footer.addSpacer(5);footer.addRefreshButton('↻')}return w;
+  if(compactLarge){footer.addSpacer(5);capsule(footer,'↻',JSON.stringify(['refresh',data.id]),'Obnovit seznam')}
+  else if(typeof footer.addRefreshButton==='function'&&!isSmall){footer.addSpacer(5);footer.addRefreshButton('↻')}return w;
 }
 let account=stored(),data=null,error='NOT_PAIRED';
 try{
